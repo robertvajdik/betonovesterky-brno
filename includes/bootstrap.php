@@ -7,6 +7,27 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+// Bezpečnostní hlavičky i z PHP – fungují, i když hosting nemá mod_headers (.htaccess je nastaví stejně pro statické soubory)
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    if ($https) header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    // 'unsafe-inline' kvůli inline skriptům/handlerům (GA, admin) a style atributům
+    header('Content-Security-Policy: ' . implode('; ', [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google.com https://www.gstatic.com https://cdnjs.cloudflare.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self' https://www.google.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
+        "frame-src 'self' https://www.google.com https://recaptcha.google.com https://www.openstreetmap.org",
+        "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'", 'upgrade-insecure-requests',
+    ]));
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()');
+}
+
 $CONFIG = require __DIR__ . '/../config.php';
 
 // Základní URL webu (podpora umístění v podadresáři)

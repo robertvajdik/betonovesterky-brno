@@ -119,7 +119,6 @@ function inquiry_send_photo(array $row, bool $thumb = false): never
     header('Content-Type: ' . $type);
     header('Content-Length: ' . filesize($path));
     header('Cache-Control: private, max-age=86400');
-    header('X-Content-Type-Options: nosniff');
     header('Content-Disposition: inline; filename="' . preg_replace('~[^\w.-]+~u', '_', (string) $row['original']) . '"');
     readfile($path);
     exit;

@@ -27,6 +27,30 @@ ErrorDocument 404 /404.php
   RewriteRule ^ index.php [QSA,L]
 </IfModule>
 
+# Bezpečnostní hlavičky ("set" = přepíše stejné hlavičky z PHP, nevzniknou duplicity; PHP je posílá i bez mod_headers)
+<IfModule mod_headers.c>
+  # HSTS jen přes HTTPS (i za proxy hostingu); po ověření lze přidat "; preload"
+  <If "%{HTTPS} == 'on' || %{HTTP:X-Forwarded-Proto} == 'https'">
+    Header set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  </If>
+
+  # CSP: 'unsafe-inline' kvůli inline skriptům/handlerům (GA, admin) a style atributům
+  # Třetí strany: Google Fonts, Google Analytics 4, reCAPTCHA v3, mapy (OSM / Google Maps), cdnjs (QR na faktuře)
+  Header set Content-Security-Policy "default-src 'self'; \
+script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google.com https://www.gstatic.com https://cdnjs.cloudflare.com; \
+style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
+font-src 'self' https://fonts.gstatic.com data:; \
+img-src 'self' data: blob: https:; \
+connect-src 'self' https://www.google.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; \
+frame-src 'self' https://www.google.com https://recaptcha.google.com https://www.openstreetmap.org; \
+object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
+</IfModule>
+
 # Zákaz přímého přístupu k interním souborům
 <FilesMatch "^(config\.php|.*\.sql|README\.md)$">
   Require all denied
