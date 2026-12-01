@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Po nahrání nových souborů stačí otevřít web – chybějící tabulky, sloupce a texty se doplní samy.
  * Verze je uložena ve vlastnosti sys.db_version.
  */
-const DB_VERSION = 31;
+const DB_VERSION = 32;
 
 function db_migrate(): void
 {
@@ -146,6 +146,10 @@ function db_migrate(): void
     // v29: kuchyně – fotka „po“ zpět na _605 (v28 ji krátce měnila na _600)
     q("UPDATE categories SET after_image = 'orig/betonova-sterka-za-kuchynskou-deskou_605.jpg'
        WHERE slug = 'do-kuchyne' AND after_image = 'orig/betonova-sterka-za-kuchynskou-deskou_600.jpg'");
+
+    // v32: před/po se v administraci nahrává jako soubor – kratší popisky polí (jen pokud je nikdo neupravil)
+    q("UPDATE properties SET value_cs = 'Fotka „před“' WHERE pkey = 'adm.pages.f_before' AND value_cs = 'Fotka „před“ (cesta v uploads, např. orig/foto.jpg)'");
+    q("UPDATE properties SET value_cs = 'Fotka „po“' WHERE pkey = 'adm.pages.f_after' AND value_cs = 'Fotka „po“ (cesta v uploads; obě vyplněné = posuvník před/po)'");
 
     // nové texty a nastavení (INSERT IGNORE – nepřepíše úpravy)
     $file = ROOT_DIR . '/database/migrate.sql';

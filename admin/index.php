@@ -180,7 +180,7 @@ if ($logged && $action !== '') {
         case 'image_delete':
             $im = q("SELECT file FROM gallery_images WHERE id = ?", [$id])->fetch();
             if ($im) {
-                $used = (int) q("SELECT (SELECT COUNT(*) FROM categories WHERE cover_image = ?) + (SELECT COUNT(*) FROM projects WHERE cover_image = ?)", [$im['file'], $im['file']])->fetchColumn();
+                $used = (int) q("SELECT (SELECT COUNT(*) FROM categories WHERE ? IN (cover_image, before_image, after_image)) + (SELECT COUNT(*) FROM projects WHERE cover_image = ?)", [$im['file'], $im['file']])->fetchColumn();
                 q("DELETE FROM gallery_images WHERE id = ?", [$id]);
                 $path = UPLOAD_DIR . '/' . $im['file'];
                 if (!$used && is_file($path) && str_starts_with(realpath($path) ?: '', realpath(UPLOAD_DIR))) @unlink($path);
@@ -191,15 +191,31 @@ if ($logged && $action !== '') {
             if ($im && $im['category_id']) q("UPDATE categories SET cover_image = ? WHERE id = ?", [$im['file'], $im['category_id']]);
             if ($im && $im['project_id'])  q("UPDATE projects SET cover_image = ? WHERE id = ?", [$im['file'], $im['project_id']]);
             back('tab=gallery&f=' . rawurlencode((string) ($_POST['f'] ?? '')), t('adm.gal.cover_set'));
+        case 'image_ba':
+            // připnout fotku galerie jako „před“ / „po“ k její kategorii; opětovné kliknutí ji odepne
+            $col = ($_POST['which'] ?? '') === 'after' ? 'after_image' : 'before_image';
+            $im  = q("SELECT g.file, g.category_id, c.$col AS cur FROM gallery_images g JOIN categories c ON c.id = g.category_id WHERE g.id = ?", [$id])->fetch();
+            if ($im) q("UPDATE categories SET $col = ? WHERE id = ?", [$im['cur'] === $im['file'] ? null : $im['file'], $im['category_id']]);
+            back('tab=gallery&f=' . rawurlencode((string) ($_POST['f'] ?? '')), t('adm.gal.ba_set'));
 
         // Stránky
         case 'category_save':
             $slugEn = slugify(post('slug_en', 120));
+            // fotka před/po: nově nahraná > odebrat > ponechat stávající
+            $baImage = function (string $k): ?string {
+                $f = $_FILES[$k . '_file'] ?? null;
+                if ($f && ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                    $fn = store_upload((string) $f['tmp_name'], (int) $f['size'], (int) $f['error']);
+                    if ($fn) return $fn;
+                }
+                if (!empty($_POST[$k . '_remove'])) return null;
+                return nn(ltrim(post($k . '_image', 255), '/'));
+            };
             q("UPDATE categories SET slug_en=?, title=?, title_en=?, menu_title=?, menu_title_en=?, headline=?, headline_en=?, intro=?, intro_en=?, body=?, body_en=?, meta_desc=?, meta_desc_en=?, before_image=?, after_image=?, sort=?, is_active=? WHERE id=?", [
                 nn($slugEn), post('title', 160), nn(post('title_en', 160)), nn(post('menu_title', 80)), nn(post('menu_title_en', 80)),
                 nn(post('headline', 200)), nn(post('headline_en', 200)), nn(post('intro', 2000)), nn(post('intro_en', 2000)),
                 nn(post('body', 100000)), nn(post('body_en', 100000)), nn(post('meta_desc', 300)), nn(post('meta_desc_en', 300)),
-                nn(ltrim(post('before_image', 255), '/')), nn(ltrim(post('after_image', 255), '/')),
+                $baImage('before'), $baImage('after'),
                 (int) ($_POST['sort'] ?? 0), !empty($_POST['is_active']) ? 1 : 0, $id,
             ]);
             after_content_change();
@@ -680,14 +696,14 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
         $where = ''; $params = [];
         if (preg_match('~^([cp]):(\d+)$~', $filter, $m)) { $where = 'WHERE ' . ($m[1] === 'c' ? 'g.category_id' : 'g.project_id') . ' = ?'; $params[] = (int) $m[2]; }
         if ($filter === 'none') $where = 'WHERE g.category_id IS NULL AND g.project_id IS NULL';
-        $imgs = q("SELECT g.*, c.title AS cat, p.title AS proj, c.cover_image AS ccover, p.cover_image AS pcover FROM gallery_images g LEFT JOIN categories c ON c.id = g.category_id LEFT JOIN projects p ON p.id = g.project_id $where ORDER BY g.category_id, g.project_id, g.sort, g.id LIMIT 1000", $params)->fetchAll();
+        $imgs = q("SELECT g.*, c.title AS cat, p.title AS proj, c.cover_image AS ccover, c.before_image AS cbefore, c.after_image AS cafter, p.cover_image AS pcover FROM gallery_images g LEFT JOIN categories c ON c.id = g.category_id LEFT JOIN projects p ON p.id = g.project_id $where ORDER BY g.category_id, g.project_id, g.sort, g.id LIMIT 1000", $params)->fetchAll();
       ?>
       <p class="muted"><?= te('adm.gal.count', ['count' => count($imgs)]) ?></p>
       <div class="admin-gallery">
         <?php foreach ($imgs as $im): $isCover = $im['file'] === $im['ccover'] || $im['file'] === $im['pcover']; ?>
           <figure class="<?= $isCover ? 'is-cover' : '' ?>">
             <a href="<?= e(image_url($im['file'])) ?>" target="_blank"><img src="<?= e(image_url($im['file'])) ?>" alt="" loading="lazy"></a>
-            <figcaption><?= e($im['cat'] ?: ($im['proj'] ?: t('adm.gal.reference'))) ?><?= $isCover ? ' · <strong>' . te('adm.gal.cover') . '</strong>' : '' ?></figcaption>
+            <figcaption><?= e($im['cat'] ?: ($im['proj'] ?: t('adm.gal.reference'))) ?><?= $isCover ? ' · <strong>' . te('adm.gal.cover') . '</strong>' : '' ?><?= $im['file'] === $im['cbefore'] ? ' · <strong>' . te('adm.gal.before') . '</strong>' : '' ?><?= $im['file'] === $im['cafter'] ? ' · <strong>' . te('adm.gal.after') . '</strong>' : '' ?></figcaption>
             <form method="post" class="form form--mini">
               <?= csrf_field() ?><input type="hidden" name="action" value="image_save"><input type="hidden" name="id" value="<?= (int) $im['id'] ?>"><input type="hidden" name="f" value="<?= e($filter) ?>">
               <input type="text" name="caption" value="<?= e($im['caption']) ?>" placeholder="<?= te('adm.gal.caption_cs') ?>">
@@ -698,6 +714,10 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
             </form>
             <div class="item__actions">
               <?php if (($im['category_id'] || $im['project_id']) && !$isCover): ?><?= btn_post('image_cover', (int) $im['id'], t('adm.gal.set_cover'), 'btn btn--small btn--ghost', '', ['f' => $filter]) ?><?php endif; ?>
+              <?php if ($im['category_id']): ?>
+                <?= btn_post('image_ba', (int) $im['id'], t($im['file'] === $im['cbefore'] ? 'adm.gal.unset_before' : 'adm.gal.set_before'), 'btn btn--small btn--ghost', '', ['f' => $filter, 'which' => 'before']) ?>
+                <?= btn_post('image_ba', (int) $im['id'], t($im['file'] === $im['cafter'] ? 'adm.gal.unset_after' : 'adm.gal.set_after'), 'btn btn--small btn--ghost', '', ['f' => $filter, 'which' => 'after']) ?>
+              <?php endif; ?>
               <?= btn_post('image_delete', (int) $im['id'], t('adm.delete'), 'btn btn--small btn--danger', t('adm.gal.confirm_delete'), ['f' => $filter]) ?>
             </div>
           </figure>
@@ -709,7 +729,7 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
       <?php if ($c): ?>
         <p><a href="<?= e(admin_url('tab=pages')) ?>"><?= te('adm.back') ?></a> · <a href="<?= e(item_url($c, 'cs')) ?>" target="_blank">CZ ↗</a> · <a href="<?= e(item_url($c, 'en')) ?>" target="_blank">EN ↗</a> · <a href="<?= e(admin_url('tab=gallery&f=c:' . $c['id'])) ?>"><?= te('adm.pages.photos') ?></a></p>
         <h1><?= e($c['title']) ?></h1>
-        <form method="post" class="form panel">
+        <form method="post" class="form panel" enctype="multipart/form-data">
           <?= csrf_field() ?><input type="hidden" name="action" value="category_save"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
           <div class="bi"><div class="bi__label"><?= te('adm.pages.f_url') ?></div><label><span class="flag">CZ</span><input type="text" value="/<?= e($c['slug']) ?>/" disabled></label><label><span class="flag">EN</span><input type="text" name="slug_en" value="<?= e($c['slug_en']) ?>" placeholder="<?= te('adm.pages.slug_ph') ?>"></label></div>
           <?= bi(t('adm.pages.f_title'), 'title', $c) ?>
@@ -718,9 +738,18 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
           <?= bi(t('adm.pages.f_intro'), 'intro', $c, 'text') ?>
           <?= bi(t('adm.pages.f_body'), 'body', $c, 'html', 10) ?>
           <?= bi(t('adm.pages.f_meta'), 'meta_desc', $c, 'text', 2) ?>
+          <p class="muted"><?= te('adm.pages.ba_hint') ?></p>
           <div class="form__grid">
-            <label class="field"><?= te('adm.pages.f_before') ?><input type="text" name="before_image" value="<?= e($c['before_image'] ?? '') ?>" placeholder="orig/foto-pred.jpg"></label>
-            <label class="field"><?= te('adm.pages.f_after') ?><input type="text" name="after_image" value="<?= e($c['after_image'] ?? '') ?>" placeholder="orig/foto-po.jpg"></label>
+            <?php foreach (['before' => 'adm.pages.f_before', 'after' => 'adm.pages.f_after'] as $baKey => $baLabel): $baSrc = image_url($c[$baKey . '_image'] ?? null); ?>
+              <div class="img-prop">
+                <div class="img-prop__preview"><?= $baSrc ? '<img src="' . e($baSrc) . '" alt="">' : '<span class="muted">' . te('adm.settings.no_image') . '</span>' ?></div>
+                <div><strong><?= te($baLabel) ?></strong>
+                  <input type="hidden" name="<?= $baKey ?>_image" value="<?= e($c[$baKey . '_image'] ?? '') ?>">
+                  <input type="file" name="<?= $baKey ?>_file" accept="image/jpeg,image/png,image/webp">
+                  <?php if ($baSrc): ?><label class="check"><input type="checkbox" name="<?= $baKey ?>_remove" value="1"><span><?= te('adm.settings.remove') ?></span></label><?php endif; ?>
+                </div>
+              </div>
+            <?php endforeach; ?>
           </div>
           <div class="form__grid">
             <label class="field"><?= te('adm.sort') ?><input type="text" name="sort" value="<?= (int) $c['sort'] ?>"></label>

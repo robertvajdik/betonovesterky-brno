@@ -87,6 +87,18 @@ if (!defined('PUBLIC_DOC') && $_SERVER['REQUEST_METHOD'] === 'POST' && csrf_ok()
     header('Location: ' . $self . '?id=' . $id, true, 303);
     exit;
 }
+if (!defined('PUBLIC_DOC') && $_SERVER['REQUEST_METHOD'] === 'POST' && csrf_ok() && ($_POST['action'] ?? '') === 'delete' && $id) {
+    // smazání faktury – zpět na přehled se stejným filtrem
+    $num = q("SELECT number FROM invoices WHERE id = ?", [$id])->fetchColumn();
+    if ($num !== false) {
+        q("DELETE FROM invoices WHERE id = ?", [$id]);
+        flash('invoice', t('adm.invoice.deleted', ['number' => (string) $num]));
+    }
+    parse_str((string) ($_POST['ret'] ?? ''), $ret);
+    $ret = array_intersect_key(array_filter((array) $ret, 'is_string'), array_flip(['q', 'status', 'kind', 'from', 'to']));
+    header('Location: ' . $self . '?' . http_build_query(['list' => 1] + $ret), true, 303);
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save') {
     if (!csrf_ok()) {
         $errors[] = t('adm.invoice.err_csrf');
@@ -207,6 +219,7 @@ if (isset($_GET['list'])):
 </head><body class="admin">
 <?= admin_menu('invoices') ?><main class="container admin-main">
   <h1><?= te('adm.invoice.list_title') ?></h1>
+  <?php if ($flash = flash('invoice')): ?><div class="flash" role="status"><?= e($flash) ?></div><?php endif; ?>
 
   <form method="get" class="form inv-filter" role="search">
     <input type="hidden" name="list" value="1">
@@ -242,7 +255,7 @@ if (isset($_GET['list'])):
 
   <?php if (!$rows): ?><p class="muted"><?= te($active ? 'adm.invoice.no_match' : 'adm.invoice.list_empty') ?></p><?php else: ?>
   <div class="table-wrap"><table class="table inv-table">
-    <tr><th><?= te('adm.invoice.th_number') ?></th><th><?= te('adm.invoice.th_client') ?></th><th><?= te('adm.invoice.th_issued') ?></th><th><?= te('adm.invoice.th_due') ?></th><th class="r"><?= te('adm.invoice.th_amount') ?></th><th><?= te('adm.invoice.x_state') ?></th></tr>
+    <tr><th><?= te('adm.invoice.th_number') ?></th><th><?= te('adm.invoice.th_client') ?></th><th><?= te('adm.invoice.th_issued') ?></th><th><?= te('adm.invoice.th_due') ?></th><th class="r"><?= te('adm.invoice.th_amount') ?></th><th><?= te('adm.invoice.x_state') ?></th><th></th></tr>
     <?php foreach ($rows as $r): $c = $calcs[$r['id']]; $rd = $c['d']; ?>
       <tr>
         <td><a href="<?= e($self . '?id=' . $r['id']) ?>"><strong><?= e($r['number']) ?></strong></a><?= $c['dep'] ? ' <span class="badge">' . te('adm.invoice.kind_deposit_short') . '</span>' : '' ?></td>
@@ -252,6 +265,9 @@ if (isset($_GET['list'])):
         <td class="r"><?= inv_money($c['due']) ?></td>
         <td><?= $r['paid_at'] ? '<span class="badge">' . te('adm.invoice.paid_badge') . '</span> <span class="muted">' . e(inv_date((string) $r['paid_at'])) . '</span>'
                 : ($c['over'] ? '<span class="is-over">' . te('adm.invoice.overdue') . '</span>' : '<span class="muted">' . te('adm.invoice.unpaid') . '</span>') ?></td>
+        <td class="r"><form method="post" class="inline" onsubmit="return confirm(<?= e(json_encode(t('adm.invoice.confirm_delete', ['number' => $r['number']]), JSON_UNESCAPED_UNICODE)) ?>)">
+          <?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><input type="hidden" name="ret" value="<?= e(http_build_query($active)) ?>">
+          <button class="btn btn--small btn--danger"><?= te('adm.delete') ?></button></form></td>
       </tr>
     <?php endforeach; ?>
   </table></div>
@@ -379,6 +395,8 @@ if ($invoice && !$edit && !$errors):
     <button type="submit"><?= te($invoice['paid_at'] ? 'adm.invoice.mark_unpaid' : 'adm.invoice.mark_paid') ?></button></form>
   <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="send"><input type="hidden" name="id" value="<?= (int) $id ?>">
     <button type="submit"><?= te(empty($d['sent_at']) ? 'adm.invoice.send_btn' : 'adm.invoice.resend_btn') ?></button></form>
+  <form method="post" onsubmit="return confirm(<?= e(json_encode(t('adm.invoice.confirm_delete', ['number' => $invoice['number']]), JSON_UNESCAPED_UNICODE)) ?>)"><?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $id ?>">
+    <button type="submit"><?= te('adm.delete') ?></button></form>
   <?php else: ?><a href="<?= e(PUBLIC_DOC) ?>"><?= te('track.back') ?></a><?php endif; ?>
   <button type="button" class="primary" onclick="window.print()"><?= te('adm.contract.print') ?></button>
 </div>
