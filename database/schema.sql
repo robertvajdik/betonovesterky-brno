@@ -232,6 +232,8 @@ INSERT INTO properties (pkey, grp, type, label, value_cs, value_en, sort) VALUES
 ('home.fb_lead',  'home', 'text', NULL, 'Rozpracované zakázky, hotové realizace a novinky. Sledujte nás na Facebooku.', 'Work in progress, finished projects and news. Follow us on Facebook.', 31),
 ('home.fb_open',  'home', 'line', NULL, 'Sledovat na Facebooku', 'Follow on Facebook', 32),
 ('home.fb_more',  'home', 'line', NULL, 'Číst na Facebooku', 'Read on Facebook', 35),
+('home.suppliers_title', 'home', 'line', NULL, 'Materiály od ověřených dodavatelů', 'Materials from trusted suppliers', 36),
+('home.suppliers_text',  'home', 'text', NULL, 'Pracujeme s prověřenými materiály značek Oikos, Ecobeton a CimentArt.', 'We work with proven materials from Oikos, Ecobeton and CimentArt.', 37),
 ('site.domain',    'site', 'line', 'Doména webu (pro sitemap)', 'https://www.betonovesterky-brno.cz', '', 12),
 ('site.email_protect', 'site', 'bool', 'Chránit e-mail před spamboty (zakódovat v HTML)', '1', '', 13),
 ('site.hours',     'site', 'line', 'Kdy volat (např. Po–Pá 7–17 h; prázdné = skryto)', '', '', 14),

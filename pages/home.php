@@ -48,8 +48,7 @@ $cardGrid = function (array $items, string $class = 'cards'): string {
 </section>
 
 <section class="section section--tint">
-  <div class="container about">
-    <div class="about__img"><?= img(props()['img.about']['value_cs'] ?? null, site('owner'), 'about__photo') ?></div>
+  <div class="container about about--solo">
     <div class="prose">
       <p class="eyebrow"><?= te('home.about_eyebrow') ?></p>
       <h2><?= e(site('owner')) ?></h2>
@@ -139,5 +138,26 @@ $cardGrid = function (array $items, string $class = 'cards'): string {
   </div>
 </section>
 <?php endif; ?>
+
+<?php $suppliers = [
+  ['Oikos',     'https://www.oikos-group.it/',      'img/partners/oikos.png',     280, 80],
+  ['Ecobeton',  'https://www.ecobeton-czech.com/',  'img/partners/ecobeton.png',  536, 128],
+  ['CimentArt', 'https://www.grupocimentart.com/',  'img/partners/cimentart.svg', 267, 37],
+]; ?>
+<section class="section suppliers">
+  <div class="container">
+    <div class="section__head">
+      <h2><?= te('home.suppliers_title') ?></h2>
+      <p><?= te('home.suppliers_text') ?></p>
+    </div>
+    <ul class="suppliers__list">
+      <?php foreach ($suppliers as [$name, $href, $logo, $w, $h]): ?>
+        <li><a href="<?= e($href) ?>" class="suppliers__item" target="_blank" rel="noopener" title="<?= e($name) ?>">
+          <img src="<?= e(asset($logo)) ?>" alt="<?= e($name) ?>" width="<?= $w ?>" height="<?= $h ?>" loading="lazy" decoding="async">
+        </a></li>
+      <?php endforeach; ?>
+    </ul>
+  </div>
+</section>
 
 <?php require ROOT_DIR . '/includes/partials/cta.php'; ?>
