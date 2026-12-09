@@ -792,4 +792,5 @@ DELETE FROM properties WHERE grp = 'consent' OR pkey = 'adm.grp.consent';
 -- v33: loga dodavatelů na úvodní stránce
 INSERT IGNORE INTO properties (pkey, grp, type, label, value_cs, value_en, sort) VALUES
 ('home.suppliers_title', 'home', 'line', NULL, 'Materiály od ověřených dodavatelů', 'Materials from trusted suppliers', 36),
-('home.suppliers_text',  'home', 'text', NULL, 'Pracujeme s prověřenými materiály značek Oikos, Ecobeton a CimentArt.', 'We work with proven materials from Oikos, Ecobeton and CimentArt.', 37);
+('home.suppliers_text',  'home', 'text', NULL, 'Pracujeme s prověřenými materiály značek Oikos, Ecobeton a CimentArt.', 'We work with proven materials from Oikos, Ecobeton and CimentArt.', 37),
+('nav.suppliers',  'nav', 'line', NULL, 'Dodavatelé materiálů', 'Material suppliers', 6);

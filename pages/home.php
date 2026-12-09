@@ -144,7 +144,7 @@ $cardGrid = function (array $items, string $class = 'cards'): string {
   ['Ecobeton',  'https://www.ecobeton-czech.com/',  'img/partners/ecobeton.png',  536, 128],
   ['CimentArt', 'https://www.grupocimentart.com/',  'img/partners/cimentart.svg', 267, 37],
 ]; ?>
-<section class="section suppliers">
+<section class="section suppliers" id="dodavatele">
   <div class="container">
     <div class="section__head">
       <h2><?= te('home.suppliers_title') ?></h2>

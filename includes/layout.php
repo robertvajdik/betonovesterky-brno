@@ -40,7 +40,7 @@ $navLink = function (string $route, string $key) use ($current) {
 <?= $private ? '' : jsonld($current, abs_url($alt[lang()]), $fullTitle, $metaDesc, $ogAbs, $schema ?? []) ?>
 <?php endif; ?>
 <?php if ($favicon): ?><link rel="icon" href="<?= e($favicon) ?>"><?php endif; ?>
-<?php if ($touch = app_icon_url(180)): ?><link rel="apple-touch-icon" href="<?= e($touch) ?>"><?php endif; ?>
+<?php if ($touch = app_icon_url(180)): ?><link rel="apple-touch-icon" sizes="180x180" href="<?= e($touch) ?>"><?php endif; ?>
 <link rel="manifest" href="<?= e(lang() === 'en' ? url('en/manifest.webmanifest') : url('manifest.webmanifest')) ?>">
 <meta name="apple-mobile-web-app-title" content="<?= e(mb_substr(site('name'), 0, 20)) ?>">
 <meta name="theme-color" content="#1f1e1c">
@@ -151,6 +151,7 @@ gtag('config', <?= json_encode($gaHead) ?>, { content_group: <?= json_encode((st
         <li><a href="<?= e(route_url('references')) ?>"><?= te('nav.references') ?></a></li>
         <li><a href="<?= e(route_url('reviews')) ?>"><?= te('nav.reviews') ?></a></li>
         <li><a href="<?= e(route_url('pricing')) ?>"><?= te('nav.pricing') ?></a></li>
+        <li><a href="<?= e(route_url('home')) ?>#dodavatele"><?= te('nav.suppliers') ?></a></li>
         <li><a href="<?= e(route_url('contact')) ?>"><?= te('nav.contact') ?></a></li>
       </ul>
     </div>

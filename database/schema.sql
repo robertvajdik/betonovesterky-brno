@@ -260,6 +260,7 @@ INSERT INTO properties (pkey, grp, type, label, value_cs, value_en, sort) VALUES
 ('nav.reviews',    'nav', 'line', NULL, 'Hodnocení', 'Reviews', 3),
 ('nav.pricing',    'nav', 'line', NULL, 'Ceník', 'Pricing', 4),
 ('nav.contact',    'nav', 'line', NULL, 'Kontakt', 'Contact', 5),
+('nav.suppliers',  'nav', 'line', NULL, 'Dodavatelé materiálů', 'Material suppliers', 6),
 ('nav.menu',       'nav', 'line', NULL, 'Menu', 'Menu', 6),
 ('footer.navigation', 'nav', 'line', NULL, 'Navigace', 'Navigation', 10),
 ('footer.contact',    'nav', 'line', NULL, 'Kontakt', 'Contact', 11),

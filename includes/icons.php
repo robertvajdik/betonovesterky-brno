@@ -36,7 +36,12 @@ function icon(string $name, int $size = 18, string $class = ''): string
 function app_icon_url(int $size): ?string
 {
     $src = (string) (props()['img.app_icon']['value_cs'] ?? '');
-    if ($src === '' || preg_match('~^(https?:)?//~', $src)) return $src !== '' ? $src : null;
+    if ($src === '') {
+        // výchozí ikona (logo TR na tmavém podkladu) – dokud se v administraci nenahraje vlastní
+        $def = 'img/icons/app-icon-' . (in_array($size, [180, 192, 512], true) ? $size : 512) . '.png';
+        return is_file(ROOT_DIR . '/assets/' . $def) ? asset($def) : null;
+    }
+    if (preg_match('~^(https?:)?//~', $src)) return $src !== '' ? $src : null;
     $gen = 'icons/' . pathinfo($src, PATHINFO_FILENAME) . "-$size.png";
     if (is_file(UPLOAD_DIR . '/' . $gen) || make_square_png(UPLOAD_DIR . '/' . $src, UPLOAD_DIR . '/' . $gen, $size)) {
         return image_url($gen);
@@ -51,9 +56,8 @@ function make_square_png(string $from, string $to, int $size): bool
     if (!$im) return false;
     $w = imagesx($im); $h = imagesy($im); $side = min($w, $h);
     $out = imagecreatetruecolor($size, $size);
-    imagealphablending($out, false);
-    imagesavealpha($out, true);
-    imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
+    // plný podklad: iPhone/iPad průhlednost vyplní černou
+    imagefill($out, 0, 0, imagecolorallocate($out, 0x1f, 0x1e, 0x1c));
     imagecopyresampled($out, $im, 0, 0, (int) (($w - $side) / 2), (int) (($h - $side) / 2), $size, $size, $side, $side);
     if (!is_dir(dirname($to))) @mkdir(dirname($to), 0775, true);
     $ok = imagepng($out, $to);

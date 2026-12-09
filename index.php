@@ -37,6 +37,11 @@ try {
         header('Content-Type: application/manifest+json; charset=UTF-8');
         exit(build_manifest());
     }
+    // iPhone/iPad si ikonu zkouší stáhnout i z kořene webu (např. při sdílení odkazu v Safari)
+    if (($slug === 'apple-touch-icon.png' || $slug === 'apple-touch-icon-precomposed.png') && ($icon = app_icon_url(180))) {
+        header('Location: ' . $icon, true, 302);
+        exit;
+    }
     if ($slug === 'sitemap.xml') {
         header('Content-Type: application/xml; charset=UTF-8');
         exit(build_sitemap());
