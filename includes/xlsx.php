@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Minimální export do Excelu (.xlsx) bez knihoven. Buňky: ['n' => číslo] | ['d' => 'RRRR-MM-DD'] | ['s' => text] | null.
+ * Minimální export do Excelu (.xlsx) bez knihoven. Buňky: ['n' => částka] | ['i' => celé číslo] | ['d' => 'RRRR-MM-DD'] | ['s' => text] | null.
  * Částky dostanou formát „# ##0,00“, data formát data podle Excelu. Bez rozšíření zip se pošle CSV pro český Excel.
  */
 function xlsx_download(string $filename, string $sheet, array $header, array $rows): never
@@ -10,11 +10,13 @@ function xlsx_download(string $filename, string $sheet, array $header, array $ro
     while (ob_get_level()) ob_end_clean();
     if (!class_exists('ZipArchive')) xlsx_csv_fallback($filename, $header, $rows);
 
-    $x = fn(string $s) => htmlspecialchars($s, ENT_QUOTES | ENT_XML1, 'UTF-8');
+    // řídicí znaky XML nepovoluje a buňka pojme nejvýš 32 767 znaků – jinak by Excel soubor hlásil jako poškozený
+    $x = fn(string $s) => htmlspecialchars(mb_substr((string) preg_replace('~[\x00-\x08\x0B\x0C\x0E-\x1F]|\x{FFFE}|\x{FFFF}~u', '', $s), 0, 32000), ENT_QUOTES | ENT_XML1, 'UTF-8');
     $col = function (int $i): string { $s = ''; for ($i++; $i > 0; $i = intdiv($i - 1, 26)) $s = chr(65 + ($i - 1) % 26) . $s; return $s; };
     $cell = function (string $ref, $c) use ($x): string {
         if ($c === null || $c === '') return '';
         if (isset($c['n'])) return '<c r="' . $ref . '" s="1"><v>' . (0 + $c['n']) . '</v></c>';
+        if (isset($c['i'])) return '<c r="' . $ref . '"><v>' . (int) $c['i'] . '</v></c>';
         if (isset($c['d'])) {                                  // jen platné RRRR-MM-DD, jinak prázdná buňka
             $dt = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $c['d'], new DateTimeZone('UTC'));
             return $dt ? '<c r="' . $ref . '" s="2"><v>' . (intdiv($dt->getTimestamp(), 86400) + 25569) . '</v></c>' : '';
@@ -84,8 +86,11 @@ function xlsx_csv_fallback(string $filename, array $header, array $rows): never
         fputcsv($out, array_map(function ($c) {
             if ($c === null) return '';
             if (isset($c['n'])) return number_format((float) $c['n'], 2, ',', '');
+            if (isset($c['i'])) return (string) (int) $c['i'];
             if (isset($c['d'])) return ($t = strtotime($c['d'])) ? date('j.n.Y', $t) : '';
-            return is_array($c) ? (string) ($c['s'] ?? '') : (string) $c;
+            $s = is_array($c) ? (string) ($c['s'] ?? '') : (string) $c;
+            // text z formuláře nesmí Excel spustit jako vzorec (telefon +420… zůstává)
+            return preg_match('~^[=@\t\r]|^[+-](?![\d ()/-]*$)~', $s) ? "'" . $s : $s;
         }, array_values($cells)), ';');
     }
     exit;

@@ -65,6 +65,13 @@ $logged = !empty($_SESSION['admin_id']);
 $tab    = (string) ($_GET['tab'] ?? 'inquiries');
 if ($logged && $tab === 'invoices') { header('Location: ' . url('admin/invoice.php?list=1'), true, 303); exit; }   // přehled faktur má vlastní stránku
 
+// ---------- Export do Excelu ----------
+if ($logged && ($_GET['export'] ?? '') === 'xlsx' && in_array($tab, ['customers', 'inquiries'], true)) {
+    require_once ROOT_DIR . '/includes/admin-export.php';
+    if ($tab === 'customers') export_customers();
+    export_inquiries(in_array($_GET['status'] ?? '', INQUIRY_STATUSES, true) ? $_GET['status'] : '');
+}
+
 // ---------- Akce po přihlášení ----------
 if ($logged && $action !== '') {
     if (!csrf_ok()) back("tab=$tab", t('adm.err_csrf'));
@@ -497,9 +504,10 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
       <?php $_POST = []; ?>
 
     <?php /* ================= POPTÁVKY ================= */ elseif ($tab === 'inquiries'): ?>
-      <h1><?= te('adm.tab.inquiries') ?> <a href="<?= e(admin_url('tab=inquiries&new=1')) ?>" class="btn btn--small"><?= te('adm.inq.new') ?></a></h1>
+      <h1><?= te('adm.tab.inquiries') ?> <a href="<?= e(admin_url('tab=inquiries&new=1')) ?>" class="btn btn--small"><?= te('adm.inq.new') ?></a>
+        <?php $sf = in_array($_GET['status'] ?? '', INQUIRY_STATUSES, true) ? $_GET['status'] : ''; ?>
+        <a href="<?= e(admin_url('tab=inquiries&export=xlsx' . ($sf ? "&status=$sf" : ''))) ?>" class="btn btn--small btn--ghost"><?= te('adm.invoice.export') ?></a></h1>
       <?php
-        $sf   = in_array($_GET['status'] ?? '', INQUIRY_STATUSES, true) ? $_GET['status'] : '';
         $rows = q("SELECT i.*, c.name AS c_name, c.id AS c_id FROM inquiries i LEFT JOIN customers c ON c.id = i.customer_id"
                 . ($sf ? " WHERE i.status = ?" : '') . " ORDER BY i.is_read, COALESCE(i.updated_at, i.created_at) DESC LIMIT 300", $sf ? [$sf] : [])->fetchAll();
         $stLabels = []; foreach (INQUIRY_STATUSES as $st) $stLabels[$st] = t('adm.status.' . $st);
@@ -529,13 +537,14 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
       <?php if ($view === 'calendar'): ?>
         <?= inquiry_calendar($rows, (string) ($_GET['m'] ?? ''), $sf) ?>
       <?php $rows = []; elseif (!$rows): ?><p class="muted"><?= te('adm.inq.empty') ?></p><?php endif; ?>
+      <?php if ($rows): ?><div class="cards cards--wide"><?php endif; ?>
       <?php foreach ($rows as $r): $data = json_decode((string) $r['data'], true) ?: [];
             $msgs   = $allMsgs[$r['id']] ?? [];
             $deals  = $allDeals[$r['id']] ?? [];
             $invs   = $allInvs[$r['id']] ?? [];
             $pics   = $allPics[$r['id']] ?? [];
             $quotes = $allQuotes[$r['id']] ?? []; ?>
-        <article class="item <?= $r['is_read'] ? '' : 'item--new' ?>" id="q<?= (int) $r['id'] ?>">
+        <article class="item card <?= $r['is_read'] ? '' : 'item--new' ?>" id="q<?= (int) $r['id'] ?>">
           <div class="item__head">
             <strong>#<?= (int) $r['id'] ?> <?= e($r['name']) ?></strong>
             <span class="status status--<?= e($r['status']) ?>"><?= e($stLabels[$r['status']] ?? $r['status']) ?></span>
@@ -613,9 +622,10 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
           </div>
         </article>
       <?php endforeach; ?>
+      <?php if ($rows): ?></div><?php endif; ?>
 
     <?php /* ================= ZÁKAZNÍCI ================= */ elseif ($tab === 'customers'): ?>
-      <h1><?= te('adm.tab.customers') ?></h1>
+      <h1><?= te('adm.tab.customers') ?> <a href="<?= e(admin_url('tab=customers&export=xlsx')) ?>" class="btn btn--small btn--ghost"><?= te('adm.invoice.export') ?></a></h1>
       <p class="muted"><?= te('adm.cust.hint') ?></p>
       <?php $rows = q("SELECT c.*, (SELECT COUNT(*) FROM inquiries i WHERE i.customer_id = c.id) AS n FROM customers c ORDER BY c.created_at DESC")->fetchAll(); ?>
       <?php if (!$rows): ?><p class="muted"><?= te('adm.cust.empty') ?></p><?php else: ?>

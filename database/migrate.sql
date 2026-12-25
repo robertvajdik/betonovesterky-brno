@@ -866,3 +866,22 @@ INSERT IGNORE INTO properties (pkey, grp, type, label, value_cs, value_en, sort)
 ('adm.quote.send_fail', 'adm', 'line', NULL, 'Kalkulaci se nepodařilo odeslat: {error}', '', 1353),
 ('adm.quote.edit_warn', 'adm', 'line', NULL, 'Po uložení se kalkulace vrátí do stavu Koncept a zákazník ji neuvidí, dokud ji znovu neodešlete.', '', 1354);
 UPDATE properties SET value_cs = 'Kalkulace, smlouva a faktury', value_en = 'Quote, contract and invoices' WHERE pkey = 'track.documents' AND value_cs = 'Smlouva a faktury';
+
+-- v36: export zákazníků a poptávek do Excelu
+INSERT IGNORE INTO properties (pkey, grp, type, label, value_cs, value_en, sort) VALUES
+('adm.export.id', 'adm', 'line', NULL, 'Č.', '', 1360),
+('adm.export.name', 'adm', 'line', NULL, 'Jméno', '', 1361),
+('adm.export.email', 'adm', 'line', NULL, 'E-mail', '', 1362),
+('adm.export.email_state', 'adm', 'line', NULL, 'Ověření e-mailu', '', 1363),
+('adm.export.phone', 'adm', 'line', NULL, 'Telefon', '', 1364),
+('adm.export.lang', 'adm', 'line', NULL, 'Jazyk', '', 1365),
+('adm.export.account', 'adm', 'line', NULL, 'Účet', '', 1366),
+('adm.export.active', 'adm', 'line', NULL, 'aktivní', '', 1367),
+('adm.export.blocked', 'adm', 'line', NULL, 'zablokovaný', '', 1368),
+('adm.export.received', 'adm', 'line', NULL, 'Přijato', '', 1369),
+('adm.export.status', 'adm', 'line', NULL, 'Stav', '', 1370),
+('adm.export.quote', 'adm', 'line', NULL, 'Kalkulace', '', 1371),
+('adm.export.quote_total', 'adm', 'line', NULL, 'Cena kalkulace (Kč)', '', 1372),
+('adm.export.contract', 'adm', 'line', NULL, 'Smlouva', '', 1373),
+('adm.export.contract_total', 'adm', 'line', NULL, 'Cena smlouvy vč. DPH (Kč)', '', 1374),
+('adm.export.source', 'adm', 'line', NULL, 'Zdroj', '', 1375);

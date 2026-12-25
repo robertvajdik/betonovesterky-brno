@@ -44,8 +44,10 @@ if ($action !== '' && !csrf_ok()) {
     flash('quote', t('adm.quote.deleted'));
     redirect($self . '?list=1');
 } elseif ($action === 'status' && in_array($_POST['status'] ?? '', QUOTE_STATUSES, true)) {
-    q("UPDATE quotes SET status = ?, updated_at = NOW() WHERE id = ?", [$_POST['status'], $id]);
-    redirect($self . '?id=' . $id);
+    // ruční změna: datum odpovědi zákazníka už k novému stavu nepatří
+    q("UPDATE quotes SET replied_at = IF(status = ?, replied_at, NULL), status = ?, updated_at = NOW() WHERE id = ?", [$_POST['status'], $_POST['status'], $id]);
+    // z přehledu zpět do přehledu se stejným filtrem a hledáním
+    redirect($self . '?' . (isset($_GET['list']) ? http_build_query(array_intersect_key($_GET, ['list' => 1, 'status' => 1, 'q' => 1])) : 'id=' . $id));
 } elseif ($action === 'send' && ($quote = quote_load($id))) {
     // e-mail s odkazem: zákazník kalkulaci zobrazí, vytiskne a přijme bez přihlášení
     $inqRow = $quote['inquiry_id'] ? (q("SELECT id, email, lang, status FROM inquiries WHERE id = ?", [(int) $quote['inquiry_id']])->fetch() ?: null) : null;
@@ -163,16 +165,26 @@ if (isset($_GET['list'])):
     <?php foreach (['sent', 'accepted'] as $st): ?><div><dt><?= te('adm.quote.st_' . $st) ?></dt><dd><?= quote_money((float) ($stats[$st]['s'] ?? 0)) ?></dd></div><?php endforeach; ?>
   </dl>
   <?php if (!$rows): ?><p class="muted"><?= te($where ? 'adm.quote.no_match' : 'adm.quote.empty') ?></p><?php else: ?>
-  <div class="table-wrap"><table class="table inv-table">
-    <tr><th><?= te('adm.invoice.th_number') ?></th><th><?= te('adm.quote.client') ?></th><th><?= te('adm.quote.date') ?></th><th class="r"><?= te('adm.invoice.total') ?></th><th><?= te('adm.invoice.x_state') ?></th><th></th></tr>
+  <div class="cards">
     <?php foreach ($rows as $r): $d = (array) json_decode($r['data'], true); ?>
-      <tr><td><a href="<?= e($self . '?id=' . $r['id']) ?>"><strong><?= e($r['number']) ?></strong></a></td>
-        <td><?= e($d['client_name'] ?? '') ?><?= !empty($d['place']) ? '<br><span class="muted">' . e($d['place']) . '</span>' : '' ?></td>
-        <td><?= e(quote_date((string) ($d['date'] ?? ''))) ?></td><td class="r"><?= quote_money((float) $r['total']) ?></td>
-        <td><?= quote_status_html($r['status']) ?><?= $r['status'] === 'sent' && quote_expired($d) ? ' <span class="is-over">' . te('adm.quote.expired') . '</span>' : '' ?></td>
-        <td class="r"><a href="<?= e($self . '?copy=' . $r['id']) ?>" class="btn btn--small btn--ghost"><?= te('adm.quote.copy') ?></a> <?= $deleteForm($r) ?></td></tr>
+      <article class="item card quote-card">
+        <div class="card__top">
+          <a href="<?= e($self . '?id=' . $r['id']) ?>"><strong><?= e($r['number']) ?></strong></a>
+          <form method="post" class="inline" action="<?= e($listUrl($fs)) ?>"><?= csrf_field() ?><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
+            <select name="status" class="status status--q-<?= e($r['status']) ?> quote-status" autocomplete="off" onchange="this.form.submit()" aria-label="<?= te('adm.invoice.x_state') ?> <?= e($r['number']) ?>"><?php foreach (QUOTE_STATUSES as $st): ?><option value="<?= $st ?>"<?= $r['status'] === $st ? ' selected' : '' ?>><?= te('adm.quote.st_' . $st) ?></option><?php endforeach; ?></select></form>
+        </div>
+        <h2><?= e($d['client_name'] ?? '') ?></h2>
+        <?php if (($d['client_address'] ?? '') !== ''): ?><p><?= e($d['client_address']) ?></p><?php endif; ?>
+        <p class="muted"><?= te('adm.quote.date') ?>: <?= e(quote_date((string) ($d['date'] ?? ''))) ?><?= $r['status'] === 'sent' && quote_expired($d) ? ' · <span class="is-over">' . te('adm.quote.expired') . '</span>' : '' ?></p>
+        <p class="card__price"><?= quote_money((float) $r['total']) ?></p>
+        <div class="item__actions">
+          <a href="<?= e($self . '?id=' . $r['id'] . '&edit=1') ?>" class="btn btn--small"><?= te('adm.edit') ?></a>
+          <a href="<?= e($self . '?copy=' . $r['id']) ?>" class="btn btn--small btn--ghost"><?= te('adm.quote.copy') ?></a>
+          <?= $deleteForm($r) ?>
+        </div>
+      </article>
     <?php endforeach; ?>
-  </table></div>
+  </div>
   <?php endif; ?>
 </main></body></html>
 <?php exit; endif;
