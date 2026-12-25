@@ -44,7 +44,7 @@ $schema[] = array_filter([
 <section class="section section--tint">
   <div class="container">
     <div class="section__head"><h2><?= te('cat.compare_title') ?></h2><p class="muted"><?= te('cat.compare_hint') ?></p></div>
-    <figure class="compare" data-compare style="--pos: 50%">
+    <figure class="compare" data-compare>
       <?= img($category['after_image'], t('cat.compare_after') . ' – ' . $title, 'compare__img') ?>
       <div class="compare__before">
         <?= img($category['before_image'], t('cat.compare_before') . ' – ' . $title, 'compare__img') ?>
@@ -65,7 +65,7 @@ $schema[] = array_filter([
     <div class="cards">
       <?php foreach ($children as $c): ?>
         <a class="card" href="<?= e(item_url($c)) ?>">
-          <?= img($c['cover_image'], tr($c, 'title'), 'card__img') ?>
+          <?= img($c['cover_image'], tr($c, 'title'), 'card__img', thumb: true) ?>
           <div class="card__body"><h3><?= e(tr($c, 'menu_title') ?: tr($c, 'title')) ?></h3><p><?= e(tr($c, 'intro')) ?></p></div>
         </a>
       <?php endforeach; ?>

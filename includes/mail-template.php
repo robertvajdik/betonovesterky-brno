@@ -10,7 +10,7 @@ declare(strict_types=1);
 /** Popisek tlačítka podle druhu e-mailu (texty mail.btn_*) */
 function mail_button_label(string $key): string
 {
-    $map = ['track' => 'track', 'reply' => 'track', 'invoice' => 'invoice', 'invoice_deposit' => 'invoice', 'verify' => 'verify', 'reset' => 'reset'];
+    $map = ['track' => 'track', 'reply' => 'track', 'invoice' => 'invoice', 'invoice_deposit' => 'invoice', 'quote' => 'quote', 'verify' => 'verify', 'reset' => 'reset'];
     $k = 'mail.btn_' . ($map[$key] ?? 'open');
     $v = t($k);
     return $v !== $k ? $v : (lang() === 'en' ? 'Open' : 'Otevřít');

@@ -18,12 +18,17 @@ function admin_menu(string $active): string
         'projects'  => t('adm.tab.projects'),
         'form'      => t('adm.tab.form'),
         'texts'     => t('adm.tab.texts'),
+        'quotes'    => t('adm.tab.quotes'),
         'invoices'  => t('adm.tab.invoices'),
         'settings'  => t('adm.tab.settings'),
     ];
     $h = '<header class="admin-bar"><strong>' . e(site('name')) . '</strong><nav>';
     foreach ($tabs as $k => $label) {
-        $href = $k === 'invoices' ? url('admin/invoice.php?list=1') : url('admin/') . '?tab=' . $k;
+        $href = match ($k) {
+            'invoices' => url('admin/invoice.php?list=1'),
+            'quotes'   => url('admin/quote.php?list=1'),
+            default    => url('admin/') . '?tab=' . $k,
+        };
         $h .= '<a href="' . e($href) . '"' . ($active === $k ? ' class="is-active" aria-current="page"' : '') . '>' . e($label) . '</a>';
     }
     return $h . '<a href="' . e(url()) . '" target="_blank">' . te('adm.nav.web') . '</a>'

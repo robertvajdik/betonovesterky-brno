@@ -11,18 +11,7 @@
         <meta charset="UTF-8"/>
         <meta name="robots" content="noindex"/>
         <title>Sitemap</title>
-        <style>
-          body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; color: #222; background: #fff; }
-          h1 { font-size: 20px; margin: 0 0 4px; }
-          p { color: #666; margin: 0 0 16px; }
-          table { border-collapse: collapse; width: 100%; }
-          th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
-          th { background: #f5f5f5; font-weight: 600; }
-          td.n { white-space: nowrap; color: #666; }
-          a { color: #0b5cad; text-decoration: none; word-break: break-all; }
-          a:hover { text-decoration: underline; }
-          .alt { font-size: 12px; color: #888; }
-        </style>
+        <link rel="stylesheet" href="assets/css/sitemap.css?v=1"/>
       </head>
       <body>
         <h1>XML Sitemap</h1>

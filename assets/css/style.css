@@ -128,7 +128,9 @@ p { margin: 0 0 1em; }
 .section--tint { background: var(--concrete-100); }
 .section--dark { background: var(--ink); color: var(--concrete-200); }
 .section--dark h2, .section--dark h3 { color: var(--white); }
-.section--bg { background: linear-gradient(rgba(20,19,18,.84), rgba(20,19,18,.84)), var(--bg) center / cover no-repeat; }
+.section--bg { position: relative; isolation: isolate; }
+.section--bg::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(20,19,18,.84); }
+.section__bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
 .section__head { margin-bottom: clamp(1.5rem, 4vw, 2.5rem); max-width: 720px; }
 .section__head p { color: var(--concrete-600); margin: 0; }
 .section--dark .section__head p { color: var(--concrete-200); }
@@ -159,7 +161,6 @@ p { margin: 0 0 1em; }
 /* About */
 .about { display: grid; grid-template-columns: 1fr 1.3fr; gap: clamp(2rem, 5vw, 4rem); align-items: center; }
 .about--solo { grid-template-columns: minmax(0, 1fr); max-width: 820px; }
-.about__photo { aspect-ratio: 1; object-fit: cover; width: 100%; }
 
 /* Benefits */
 .benefits { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.5rem, 4vw, 2.5rem); }
@@ -222,7 +223,7 @@ p { margin: 0 0 1em; }
 /* Forms */
 .panel { background: var(--white); padding: clamp(1.25rem, 3vw, 2.5rem); box-shadow: var(--shadow); }
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
-.form__grid, .form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.form__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .field--wide { grid-column: 1 / -1; }
 .form label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: .35rem; font-size: .88rem; font-weight: 600; color: var(--ink); }
 .form input[type=text], .form input[type=email], .form input[type=tel], .form input[type=number], .form input[type=date], .form input[type=time], .form input[type=search], .form input[type=url],
@@ -331,7 +332,6 @@ p { margin: 0 0 1em; }
   .hero__inner, .about, .split { grid-template-columns: minmax(0, 1fr); }
   .hero__img { aspect-ratio: 4 / 3; }
   .hero__badge { left: 12px; bottom: 12px; padding: .7rem 1rem; }
-  .about__img { max-width: 420px; }
   .benefits { grid-template-columns: 1fr; }
   .footer__grid { grid-template-columns: 1fr 1fr; }
   .footer__grid > :first-child { grid-column: 1 / -1; }
@@ -344,7 +344,7 @@ p { margin: 0 0 1em; }
   .logo { font-size: 1rem; }
   .logo__img { max-width: 170px; }
   .hero__actions .btn { flex: 1 1 100%; }
-  .form__grid, .form__row { grid-template-columns: minmax(0, 1fr); }
+  .form__grid { grid-template-columns: minmax(0, 1fr); }
   .form .btn { justify-self: stretch; }
   .footer__grid { grid-template-columns: 1fr; }
   .cta__actions, .cta__actions .btn { width: 100%; }
@@ -429,7 +429,6 @@ p { margin: 0 0 1em; }
 
 
 /* ---------- Mobil: horní lišta v jednom řádku, větší dotykové plochy ---------- */
-.visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (max-width: 600px) {
   .topbar .topbar__mail { display: none; }                 /* .topbar a { display } výše má vyšší specifitu */
   .topbar__inner { flex-wrap: nowrap; gap: 0 .6rem; padding-top: 0; padding-bottom: 0; }
@@ -556,3 +555,6 @@ p { margin: 0 0 1em; }
 .suppliers__item:hover, .suppliers__item:focus-visible { border-color: var(--concrete-400); box-shadow: var(--shadow); }
 .suppliers__item img { width: auto; max-width: 100%; max-height: 52px; object-fit: contain; }
 @media (max-width: 600px) { .suppliers__list { grid-template-columns: minmax(0, 1fr); } .suppliers__item { min-height: 96px; } }
+
+/* reCAPTCHA: odznak skrytý tam, kde je místo něj text pod formulářem */
+body:has(.recaptcha-note) .grecaptcha-badge { visibility: hidden !important; }

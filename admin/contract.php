@@ -3,11 +3,13 @@ declare(strict_types=1);
 /*
  * Smlouva o dílo – vytvoření z poptávky, uložení, tisk / uložení do PDF z prohlížeče.
  *   ?inquiry=ID      nová smlouva předvyplněná z poptávky (+ seznam dřívějších smluv k poptávce)
+ *   ?quote=ID        nová smlouva předvyplněná z kalkulace (zákazník, předmět díla, cena)
  *   ?id=ID           hotová smlouva k tisku
  *   ?id=ID&edit=1    úprava uložené smlouvy
  */
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/admin-nav.php';
+require_once __DIR__ . '/../includes/quote.php';
 
 // PUBLIC_DOC = zobrazení pro zákazníka přes soukromý odkaz (pages/track.php ověřil token): jen čtení, bez tlačítek administrace
 if (!defined('PUBLIC_DOC') && empty($_SESSION['admin_id'])) {
@@ -20,6 +22,8 @@ $id      = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 $inqId   = (int) ($_GET['inquiry'] ?? $_POST['inquiry_id'] ?? 0);
 $edit    = isset($_GET['edit']);
 $errors  = [];
+$quote   = !defined('PUBLIC_DOC') ? quote_load((int) ($_GET['quote'] ?? 0)) : null;
+if ($quote) $inqId = (int) $quote['inquiry_id'];
 
 const CONTRACT_FIELDS = [
     'client_name', 'client_address', 'client_ico', 'client_dic', 'client_phone', 'client_email',
@@ -116,6 +120,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'date'         => date('Y-m-d'),
         'sign_place'   => (string) (props()['contract.place']['value_cs'] ?? ''),
     ]);
+    if ($quote) {
+        $qd = $quote['d'];
+        foreach (['client_name', 'client_address', 'client_ico', 'client_dic', 'client_phone', 'client_email', 'place', 'area', 'vat_rate'] as $f) $d[$f] = (string) ($qd[$f] ?? '');
+        $d['subject']   = implode("\n", array_map(fn($it) => quote_item_label($it) . ' (' . quote_qty((float) $it['qty']) . ' ' . $it['unit'] . ')', $qd['items']));
+        $d['price_net'] = number_format(quote_doc_totals($qd)['net'], 2, ',', '');
+    }
 }
 
 $net   = round(num($d['price_net']), 2);
@@ -136,40 +146,7 @@ if ($contract && !$edit && !$errors):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><?= e($contract['number']) ?> – Smlouva o dílo – <?= e($d['client_name']) ?></title>
-<style>
-  @page { size: A4; margin: 16mm 18mm; }
-  :root { --ink: #1f1e1c; --muted: #5f5b55; --line: #d8d4ce; --accent: #b5643a; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #ebe8e3; color: var(--ink); font: 10.5pt/1.5 Georgia, "Times New Roman", serif; }
-  .toolbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; padding: .7rem 16px;
-    background: var(--ink); font: 600 14px/1.2 system-ui, sans-serif; }
-  .toolbar a, .toolbar button { color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; padding: .5rem .9rem; text-decoration: none; font: inherit; cursor: pointer; }
-  .toolbar .primary { background: var(--accent); border-color: var(--accent); }
-  .toolbar span { color: #cfcac2; font-weight: 400; margin-right: auto; }
-  .sheet { width: 210mm; max-width: 100%; margin: 24px auto; padding: 16mm 18mm; background: #fff; box-shadow: 0 2px 18px rgba(0,0,0,.12); }
-  h1 { font: 700 18pt/1.2 system-ui, sans-serif; letter-spacing: .02em; text-align: center; margin: 0; }
-  .sub { text-align: center; color: var(--muted); margin: .3rem 0 1.4rem; }
-  h2 { font: 700 10.5pt/1.3 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; margin: 1.3rem 0 .4rem; break-after: avoid; }
-  ol { margin: 0; padding-left: 1.4rem; } li { margin: .2rem 0; } p { margin: .3rem 0; }
-  .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; }
-  .party { border: 1px solid var(--line); padding: .7rem .9rem; break-inside: avoid; }
-  .party b.role { display: block; font: 700 9pt/1.2 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-bottom: .3rem; }
-  .party dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 .7rem; margin: .3rem 0 0; font-size: 9.5pt; }
-  .party dt { color: var(--muted); } .party dd { margin: 0; overflow-wrap: anywhere; }
-  table.price { width: 100%; border-collapse: collapse; margin: .5rem 0; break-inside: avoid; }
-  table.price td { padding: .3rem .5rem; border-bottom: 1px solid var(--line); }
-  table.price td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  table.price tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
-  .pre { white-space: pre-line; }
-  .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 2.2rem; break-inside: avoid; }
-  .signs div { border-top: 1px solid var(--ink); padding-top: .3rem; text-align: center; font-size: 9.5pt; margin-top: 3.2rem; }
-  .signs p { margin: 0 0 .2rem; }
-  @media (max-width: 640px) { .sheet { padding: 20px 16px; } .parties, .signs { grid-template-columns: 1fr; } }
-  @media print {
-    body { background: #fff; } .toolbar { display: none; }
-    .sheet { width: auto; margin: 0; padding: 0; box-shadow: none; }
-  }
-</style>
+<link rel="stylesheet" href="<?= e(asset('css/doc.css')) ?>"><link rel="stylesheet" href="<?= e(asset('css/doc-contract.css')) ?>">
 </head>
 <body>
 <div class="toolbar">
@@ -199,7 +176,7 @@ if ($contract && !$edit && !$errors):
         <dt>E-mail</dt><dd><?= e(site('email')) ?></dd>
         <?php if (site('bank') !== ''): ?><dt>Účet</dt><dd><?= e(site('bank')) ?></dd><?php endif; ?>
       </dl>
-      <p style="font-size:9pt;color:var(--muted);margin-top:.4rem">Fyzická osoba podnikající podle živnostenského zákona.</p>
+      <p class="trade-note">Fyzická osoba podnikající podle živnostenského zákona.</p>
     </section>
     <section class="party">
       <b class="role">Objednatel</b>
@@ -254,7 +231,7 @@ if ($contract && !$edit && !$errors):
     <p class="pre"><?= e($d['notes']) ?></p>
   <?php endif; ?>
 
-  <p style="margin-top:1.6rem"><?= e($d['sign_place'] ?: '……………') ?>, <?= e(cz_date($d['date'])) ?></p>
+  <p class="sign-place"><?= e($d['sign_place'] ?: '……………') ?>, <?= e(cz_date($d['date'])) ?></p>
   <div class="signs">
     <div><p><strong>Zhotovitel</strong></p><?= e(site('owner')) ?></div>
     <div><p><strong>Objednatel</strong></p><?= e($d['client_name']) ?></div>
@@ -281,28 +258,20 @@ $fld = function (string $name, string $label, string $type = 'text', string $ext
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= e(asset('css/style.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
-<style>
-  .contract-form { max-width: 920px; }
-  .contract-form fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; display: grid; gap: 1rem; }
-  .contract-form legend { font-family: var(--font-head); font-weight: 800; font-size: 1.15rem; margin-bottom: .8rem; }
-  .contract-sum { background: var(--concrete-50, #f7f6f4); padding: .8rem 1rem; font-variant-numeric: tabular-nums; }
-  .hint { font-size: .82rem; font-weight: 400; color: var(--concrete-600); }
-  @media (max-width: 760px) { .contract-form .form__grid { grid-template-columns: 1fr; } }
-</style>
 </head>
 <body class="admin">
 <?= admin_menu('inquiries') ?>
-<main class="container admin-main contract-form">
+<main class="container admin-main contract-edit">
   <p><a href="<?= e(url('admin/?tab=inquiries')) ?>"><?= te('adm.contract.back') ?></a></p>
   <h1><?= $contract ? te('adm.contract.heading', ['number' => $contract['number']]) : te('adm.contract.new_title') ?></h1>
 
   <?php if ($others && !$contract): ?>
-    <div class="alert alert--info" style="margin-bottom:1rem"><?= te('adm.contract.existing') ?>
+    <div class="alert alert--info settings-note"><?= te('adm.contract.existing') ?>
       <?php foreach ($others as $o): ?><a href="<?= e($self . '?id=' . $o['id']) ?>"><?= e($o['number']) ?></a> <?php endforeach; ?></div>
   <?php endif; ?>
-  <?php if ($errors): ?><div class="alert alert--err" role="alert" style="margin-bottom:1rem"><?php foreach ($errors as $er): ?><div><?= e($er) ?></div><?php endforeach; ?></div><?php endif; ?>
+  <?php if ($errors): ?><div class="alert alert--err settings-note" role="alert"><?php foreach ($errors as $er): ?><div><?= e($er) ?></div><?php endforeach; ?></div><?php endif; ?>
   <?php if (site('dic') === '' || site('bank') === ''): ?>
-    <div class="alert alert--info" style="margin-bottom:1rem"><?= te('adm.contract.missing_settings') ?> <a href="<?= e(url('admin/?tab=settings')) ?>"><?= te('adm.contract.missing_link') ?></a>: <?= e(implode(', ', array_filter([site('dic') === '' ? 'DIČ' : '', site('bank') === '' ? t('adm.contract.bank') : '']))) ?>.</div>
+    <div class="alert alert--info settings-note"><?= te('adm.contract.missing_settings') ?> <a href="<?= e(url('admin/?tab=settings')) ?>"><?= te('adm.contract.missing_link') ?></a>: <?= e(implode(', ', array_filter([site('dic') === '' ? 'DIČ' : '', site('bank') === '' ? t('adm.contract.bank') : '']))) ?>.</div>
   <?php endif; ?>
 
   <form method="post" class="form panel" action="<?= e($self . ($contract ? '?id=' . $id : '?inquiry=' . $inqId)) ?>">

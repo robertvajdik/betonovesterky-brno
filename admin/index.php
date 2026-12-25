@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/admin-nav.php';
 require_once __DIR__ . '/../includes/admin-calendar.php';
+require_once __DIR__ . '/../includes/quote.php';
 
 function admin_url(string $q = ''): string { return url('admin/') . ($q !== '' ? '?' . $q : ''); }
 function back(string $q = '', ?string $msg = null): never
@@ -183,7 +184,10 @@ if ($logged && $action !== '') {
                 $used = (int) q("SELECT (SELECT COUNT(*) FROM categories WHERE ? IN (cover_image, before_image, after_image)) + (SELECT COUNT(*) FROM projects WHERE cover_image = ?)", [$im['file'], $im['file']])->fetchColumn();
                 q("DELETE FROM gallery_images WHERE id = ?", [$id]);
                 $path = UPLOAD_DIR . '/' . $im['file'];
-                if (!$used && is_file($path) && str_starts_with(realpath($path) ?: '', realpath(UPLOAD_DIR))) @unlink($path);
+                if (!$used && is_file($path) && str_starts_with(realpath($path) ?: '', realpath(UPLOAD_DIR))) {
+                    @unlink($path);
+                    @unlink(UPLOAD_DIR . '/' . thumb_file($im['file']));
+                }
             }
             back('tab=gallery&f=' . rawurlencode((string) ($_POST['f'] ?? '')), t('adm.gal.deleted'));
         case 'image_cover':
@@ -501,6 +505,18 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
         $stLabels = []; foreach (INQUIRY_STATUSES as $st) $stLabels[$st] = t('adm.status.' . $st);
         $view = ($_GET['view'] ?? '') === 'calendar' ? 'calendar' : 'list';
         $vq   = $view === 'calendar' ? '&view=calendar' : '';
+        // související záznamy všech vypsaných poptávek najednou (ne dotaz na každou poptávku zvlášť)
+        $ids = $view === 'list' ? array_map('intval', array_column($rows, 'id')) : [];
+        $related = function (string $cols, string $table, string $order) use ($ids): array {
+            $by = [];
+            if ($ids) foreach (q("SELECT $cols FROM $table WHERE inquiry_id IN (" . implode(',', $ids) . ") ORDER BY $order")->fetchAll() as $x) $by[$x['inquiry_id']][] = $x;
+            return $by;
+        };
+        $allMsgs   = $related('*', 'inquiry_messages', 'created_at, id');
+        $allDeals  = $related('id, inquiry_id, number, data', 'contracts', 'id DESC');       // cena a záloha ze smluv
+        $allInvs   = $related('id, inquiry_id, number, total, due, paid_at, data', 'invoices', 'id DESC');
+        $allPics   = $related('*', 'inquiry_files', 'id');
+        $allQuotes = $related('id, inquiry_id, number, total, status', 'quotes', 'id DESC');
       ?>
       <nav class="subtabs">
         <a href="<?= e(admin_url('tab=inquiries' . $vq)) ?>" class="<?= $sf === '' ? 'is-active' : '' ?>"><?= te('adm.inq.all') ?></a>
@@ -514,11 +530,11 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
         <?= inquiry_calendar($rows, (string) ($_GET['m'] ?? ''), $sf) ?>
       <?php $rows = []; elseif (!$rows): ?><p class="muted"><?= te('adm.inq.empty') ?></p><?php endif; ?>
       <?php foreach ($rows as $r): $data = json_decode((string) $r['data'], true) ?: [];
-            $msgs = q("SELECT * FROM inquiry_messages WHERE inquiry_id = ? ORDER BY created_at, id", [$r['id']])->fetchAll();
-            // cena a záloha ze smluv, faktury k poptávce
-            $deals = q("SELECT id, number, data FROM contracts WHERE inquiry_id = ? ORDER BY id DESC", [$r['id']])->fetchAll();
-            $invs  = q("SELECT id, number, total, due, paid_at, data FROM invoices WHERE inquiry_id = ? ORDER BY id DESC", [$r['id']])->fetchAll();
-            $pics  = inquiry_photos((int) $r['id']); ?>
+            $msgs   = $allMsgs[$r['id']] ?? [];
+            $deals  = $allDeals[$r['id']] ?? [];
+            $invs   = $allInvs[$r['id']] ?? [];
+            $pics   = $allPics[$r['id']] ?? [];
+            $quotes = $allQuotes[$r['id']] ?? []; ?>
         <article class="item <?= $r['is_read'] ? '' : 'item--new' ?>" id="q<?= (int) $r['id'] ?>">
           <div class="item__head">
             <strong>#<?= (int) $r['id'] ?> <?= e($r['name']) ?></strong>
@@ -528,8 +544,11 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
           </div>
           <p><a href="mailto:<?= e($r['email']) ?>"><?= e($r['email']) ?></a>
             <?php if ($r['phone']): ?> · <a href="<?= e(tel_href($r['phone'])) ?>"><?= e($r['phone']) ?></a><?php endif; ?></p>
-          <?php if ($deals || $invs): ?>
+          <?php if ($quotes || $deals || $invs): ?>
             <ul class="deal">
+              <?php foreach ($quotes as $qt): ?>
+                <li><a href="<?= e(url('admin/quote.php?id=' . $qt['id'])) ?>"><strong><?= e($qt['number']) ?></strong></a> · <?= te('adm.quote.btn') ?> <strong><?= e(number_format((float) $qt['total'], 0, ',', ' ')) ?> Kč</strong> <?= quote_status_html($qt['status']) ?></li>
+              <?php endforeach; ?>
               <?php foreach ($deals as $cn): $cd = (array) json_decode($cn['data'], true);
                     $net = (float) str_replace([',', ' '], ['.', ''], (string) ($cd['price_net'] ?? '0'));
                     $gross = round($net * (1 + (int) ($cd['vat_rate'] ?? 0) / 100), 2);
@@ -585,6 +604,7 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
             </form>
           </details>
           <div class="item__actions">
+            <a href="<?= e(url('admin/quote.php?inquiry=' . (int) $r['id'])) ?>" class="btn btn--small"><?= te('adm.quote.btn') ?></a>
             <a href="<?= e(url('admin/contract.php?inquiry=' . (int) $r['id'])) ?>" class="btn btn--small"><?= te('adm.inq.contract') ?></a>
             <a href="<?= e(url('admin/invoice.php?' . ($deals ? 'contract=' . (int) $deals[0]['id'] : 'inquiry=' . (int) $r['id']))) ?>" class="btn btn--small"><?= te('adm.inq.invoice') ?></a>
             <?= btn_post('inquiry_link', (int) $r['id'], t('adm.inq.send_link')) ?>
@@ -959,7 +979,8 @@ function bi(string $label, string $name, ?array $row, string $type = 'line', int
                          'adm.sec.rc_forms' => ['rc.contact', 'rc.admin', 'rc.badge']],
             'inv'    => ['adm.sec.inv_bank' => ['site.bank', 'inv.iban'],
                          'adm.sec.inv_tax'  => ['inv.vat_payer', 'site.dic', 'inv.vat_rate', 'inv.registry'],
-                         'adm.sec.inv_doc'  => ['inv.format', 'inv.due', 'inv.note']],
+                         'adm.sec.inv_doc'  => ['inv.format', 'inv.due', 'inv.note'],
+                         'adm.sec.inv_calc' => ['inv.calc_work', 'inv.calc_paint', 'inv.calc_material', 'inv.calc_transport']],
         ];
         $listed = [];
         foreach ($layout as $secs) foreach ($secs as $keys) $listed = array_merge($listed, $keys);

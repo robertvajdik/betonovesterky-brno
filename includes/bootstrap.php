@@ -57,7 +57,7 @@ set_exception_handler(function (Throwable $ex) {
     }
     $db = $ex instanceof PDOException;
     echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-       . '<title>' . ($db ? 'Chyba databáze' : 'Chyba') . '</title><p style="font-family:sans-serif;padding:2rem;max-width:40rem">'
+       . '<title>' . ($db ? 'Chyba databáze' : 'Chyba') . '</title><link rel="stylesheet" href="' . BASE_URL . '/assets/css/error.css?v=1"><p>'
        . ($db ? 'Nepodařilo se připojit k databázi. Zkontrolujte nastavení v <code>config.php</code> a import <code>database/schema.sql</code>.'
               : 'Omlouváme se, došlo k chybě. Zkuste to prosím později.')
        . '</p>';

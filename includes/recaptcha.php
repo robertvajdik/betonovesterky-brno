@@ -52,7 +52,7 @@ function recaptcha_attrs(string $action): string
 function recaptcha_note(string $action = ''): string
 {
     if (!recaptcha_on($action) || recaptcha_cfg()['badge']) return '';
-    return '<style>.grecaptcha-badge{visibility:hidden!important}</style><p class="recaptcha-note">' . str_replace(
+    return '<p class="recaptcha-note">' . str_replace(
         ['{privacy}', '{terms}'],
         ['<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">' . te('form.recaptcha_privacy') . '</a>',
          '<a href="https://policies.google.com/terms" target="_blank" rel="noopener">' . te('form.recaptcha_terms') . '</a>'],

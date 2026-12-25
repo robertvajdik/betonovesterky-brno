@@ -202,7 +202,6 @@ function image_url(?string $file): ?string
     return url('uploads/' . $file);
 }
 
-/** <img> nebo stylový placeholder, pokud fotka chybí */
 /**
  * ' width="…" height="…"' podle skutečného rozměru obrázku z /uploads (prohlížeč si podle nich vyhradí místo
  * a stránka při načítání neposkakuje – Core Web Vitals / CLS). Externí nebo chybějící soubor = ''.
@@ -219,9 +218,84 @@ function img_dims(?string $file): string
     return $cache[$file];
 }
 
-function img(?string $file, string $alt, string $class = '', bool $eager = false): string
+const THUMB_SIDE   = 480;   // kratší strana náhledu v px
+const THUMB_BUDGET = 1.5;   // max. sekund generování náhledů na jeden požadavek
+
+/** Cesta náhledu vůči /uploads */
+function thumb_file(string $file): string
 {
-    $src = image_url($file);
+    return 'thumbs/' . pathinfo($file, PATHINFO_FILENAME) . '-' . substr(md5($file), 0, 8) . '.webp';
+}
+
+/**
+ * URL zmenšeného náhledu (WebP) pro galerie a karty; vytvoří se při prvním zobrazení.
+ * Co se nestihne v časovém limitu nebo nejde převést (bez GD, externí URL…), vrátí se jako původní fotka.
+ */
+function thumb_url(?string $file): ?string
+{
+    static $spent = 0.0;
+    if (!$file || preg_match('~^(https?:)?//|^/~', $file)) return image_url($file);
+    $src = UPLOAD_DIR . '/' . $file;
+    $rel = thumb_file($file);
+    $dst = UPLOAD_DIR . '/' . $rel;
+    if (is_file($dst) && filemtime($dst) >= (int) @filemtime($src)) return image_url($rel);
+    if ($spent >= THUMB_BUDGET || !is_file($src) || filesize($src) < 60 * 1024) return image_url($file);
+    $t0 = microtime(true);
+    $ok = make_thumb($src, $dst);
+    $spent += microtime(true) - $t0;
+    return image_url($ok ? $rel : $file);
+}
+
+function make_thumb(string $src, string $dst): bool
+{
+    $dir = dirname($dst);
+    if (!function_exists('imagewebp') || (!is_dir($dir) && !@mkdir($dir, 0775, true)) || !is_writable($dir)) return false;
+    $info = @getimagesize($src);
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) return false;
+    [$w, $h, $type] = $info;
+
+    // dost paměti na dekódování? (nedostatek by jinak shodil celou stránku)
+    $limit = trim((string) ini_get('memory_limit'));
+    $bytes = (int) $limit * (['k' => 1024, 'm' => 1024 ** 2, 'g' => 1024 ** 3][strtolower(substr($limit, -1))] ?? 1);
+    if ($bytes > 0 && memory_get_usage() + $w * $h * 5 + 8 * 1024 ** 2 > $bytes) return false;
+
+    // otočení z mobilu: WebP náhled EXIF nemá, proto se fotka otočí rovnou
+    $deg = 0;
+    if ($type === IMAGETYPE_JPEG) {
+        if (function_exists('exif_read_data')) {
+            $o = (int) (@exif_read_data($src)['Orientation'] ?? 1);
+            if (in_array($o, [2, 4, 5, 7], true)) return false;   // zrcadlené – ponechat originál
+            $deg = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
+        } elseif (str_contains((string) file_get_contents($src, false, null, 0, 65536), "Exif\0\0")) {
+            return false;
+        }
+    }
+    $im = match ($type) {
+        IMAGETYPE_JPEG => @imagecreatefromjpeg($src),
+        IMAGETYPE_PNG  => @imagecreatefrompng($src),
+        IMAGETYPE_WEBP => @imagecreatefromwebp($src),
+    };
+    if (!$im) return false;
+    $k   = min(1, THUMB_SIDE / min($w, $h));
+    $nw  = max(1, (int) round($w * $k));
+    $nh  = max(1, (int) round($h * $k));
+    $out = imagecreatetruecolor($nw, $nh);
+    imagealphablending($out, false);
+    imagesavealpha($out, true);
+    imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    unset($im);
+    if ($deg && ($r = imagerotate($out, $deg, 0))) $out = $r;
+    // zápis přes dočasný soubor: souběžný požadavek nikdy nedostane rozepsaný náhled
+    $tmp = $dst . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    if (@imagewebp($out, $tmp, 80) && filesize($tmp) > 0 && @rename($tmp, $dst)) return true;
+    @unlink($tmp);
+    return false;
+}
+
+/** <img> nebo stylový placeholder, pokud fotka chybí; $thumb = zmenšený náhled (karty) */
+function img(?string $file, string $alt, string $class = '', bool $eager = false, bool $thumb = false): string
+{
+    $src = $thumb ? thumb_url($file) : image_url($file);
     if ($src) {
         return '<img src="' . e($src) . '" alt="' . e($alt) . '" class="' . e($class) . '"' . img_dims($file) . ($eager ? ' fetchpriority="high"' : ' loading="lazy"') . ' decoding="async">';
     }
@@ -283,20 +357,22 @@ function slugify(string $s): string
 // Data
 // ---------------------------------------------------------------
 
+/** Aktivní kategorie – jeden dotaz na požadavek (menu, patička, JSON-LD i stránky z nich jen vybírají) */
+function active_categories(): array
+{
+    static $rows = null;
+    return $rows ??= q("SELECT * FROM categories WHERE is_active = 1 ORDER BY sort, id")->fetchAll();
+}
+
 function services(): array
 {
-    return q("SELECT * FROM categories WHERE parent_id IS NULL AND is_active = 1 ORDER BY sort, id")->fetchAll();
+    return array_values(array_filter(active_categories(), fn($c) => $c['parent_id'] === null));
 }
 
 function subcategories(int $parentId, ?string $area = null): array
 {
-    $sql = "SELECT * FROM categories WHERE parent_id = ? AND is_active = 1";
-    $params = [$parentId];
-    if ($area) {
-        $sql .= " AND area = ?";
-        $params[] = $area;
-    }
-    return q($sql . " ORDER BY sort, id", $params)->fetchAll();
+    return array_values(array_filter(active_categories(),
+        fn($c) => (int) $c['parent_id'] === $parentId && (!$area || $c['area'] === $area)));
 }
 
 /** Najde kategorii nebo realizaci podle slugu v daném jazyce */
@@ -313,7 +389,8 @@ function find_by_slug(string $table, string $slug, string $lang): ?array
 
 function category_by_slug(string $slug): ?array
 {
-    return q("SELECT * FROM categories WHERE slug = ? AND is_active = 1", [$slug])->fetch() ?: null;
+    foreach (active_categories() as $c) if ($c['slug'] === $slug) return $c;
+    return null;
 }
 
 function gallery_for(string $col, int $id): array
@@ -331,7 +408,7 @@ function gallery_html(array $images, string $alt): string
         $cap = tr($im, 'caption') ?: $alt;
         $h .= '<a href="' . e($src) . '" class="gallery__item" data-lightbox data-caption="' . e($cap) . '"'
             . md('itemscope itemtype="https://schema.org/ImageObject" itemprop="contentUrl"') . '>'
-            . '<img src="' . e($src) . '" alt="' . e($cap) . '"' . img_dims($im['file']) . ' loading="lazy" decoding="async"' . md('itemprop="thumbnailUrl"') . '>'
+            . '<img src="' . e(thumb_url($im['file'])) . '" alt="' . e($cap) . '"' . img_dims($im['file']) . ' loading="lazy" decoding="async"' . md('itemprop="thumbnailUrl"') . '>'
             . (schema_on('microdata') ? '<meta itemprop="caption" content="' . e($cap) . '">' : '') . '</a>';
     }
     return $h . '</div>';

@@ -2,8 +2,9 @@
 /*
  * Soukromý odkaz zákazníka na poptávku: /poptavka/?id=…&t=…  (bez přihlášení)
  * Stav, co zákazník napsal, odpovědi, smlouva o dílo a faktury. Odkaz chodí e-mailem po odeslání poptávky.
- *   &contract=ID / &invoice=ID  → zobrazí dokument k tisku (jen pokud patří k této poptávce)
+ *   &contract=ID / &invoice=ID / &quote=ID  → zobrazí dokument k tisku (jen pokud patří k této poptávce)
  */
+require_once ROOT_DIR . '/includes/quote.php';
 private_page();
 $title  = t('track.title_generic');
 $id     = (int) ($_GET['id'] ?? 0);
@@ -20,6 +21,24 @@ if ($valid && isset($_GET['photo'])) {
     if ($ph) inquiry_send_photo($ph);
     http_response_code(404);
     exit;
+}
+
+if ($valid && isset($_GET['quote'])) {
+    // cenová kalkulace: zobrazení, přijetí nebo odmítnutí (koncept zákazník nevidí)
+    $qt = quote_load((int) $_GET['quote']);
+    if ($qt && (int) $qt['inquiry_id'] === $id && $qt['status'] !== 'draft') {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $reply = $_POST['quote_reply'] ?? '';
+            if (csrf_ok() && in_array($reply, ['accept', 'reject'], true)) quote_customer_reply($qt, $reply === 'accept');
+            redirect($self . '&quote=' . $qt['id']);
+        }
+        ob_end_clean();
+        define('PUBLIC_DOC', $self);
+        $_GET = ['id' => (string) $qt['id']];
+        $_POST = [];
+        require ROOT_DIR . '/admin/quote.php';
+        exit;
+    }
 }
 
 if ($valid && (isset($_GET['contract']) || isset($_GET['invoice']))) {
@@ -48,6 +67,7 @@ if ($valid) {
     $contracts = q("SELECT id, number, created_at FROM contracts WHERE inquiry_id = ? ORDER BY id", [$id])->fetchAll();
     $invoices  = q("SELECT i.id, i.number, i.total, i.due, i.paid_at, i.data FROM invoices i LEFT JOIN contracts c ON c.id = i.contract_id
                     WHERE i.inquiry_id = ? OR c.inquiry_id = ? ORDER BY i.id", [$id, $id])->fetchAll();
+    $quotes    = q("SELECT id, number, total, status FROM quotes WHERE inquiry_id = ? AND status <> 'draft' ORDER BY id", [$id])->fetchAll();
     $steps     = ['new', 'in_progress', 'quoted', 'done'];
     $stepIdx   = array_search($inq['status'], $steps, true);
 }
@@ -83,8 +103,13 @@ $fmtDate = fn(string $d) => date(lang() === 'en' ? 'j M Y' : 'j. n. Y', strtotim
     <div class="split split--top">
       <div class="panel">
         <h2><?= te('track.documents') ?></h2>
-        <?php if (!$contracts && !$invoices): ?><p class="muted"><?= te('track.no_documents') ?></p><?php endif; ?>
+        <?php if (!$quotes && !$contracts && !$invoices): ?><p class="muted"><?= te('track.no_documents') ?></p><?php endif; ?>
         <ul class="track-docs">
+          <?php foreach ($quotes as $qt): ?>
+            <li><span><strong><?= te('track.quote') ?></strong> <?= e($qt['number']) ?> · <?= e(quote_money((float) $qt['total'])) ?>
+                <?php if ($qt['status'] !== 'sent'): ?><span class="badge"><?= te('track.quote_st_' . $qt['status']) ?></span><?php endif; ?></span>
+              <a href="<?= e($self . '&quote=' . $qt['id']) ?>" class="link-arrow"><?= te('track.open') ?></a></li>
+          <?php endforeach; ?>
           <?php foreach ($contracts as $c): ?>
             <li><span><strong><?= te('track.contract') ?></strong> <?= e($c['number']) ?></span>
               <a href="<?= e($self . '&contract=' . $c['id']) ?>" class="link-arrow"><?= te('track.open') ?></a></li>

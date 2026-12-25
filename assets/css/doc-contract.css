@@ -1,0 +1,23 @@
+/* Smlouva o dílo */
+body { font: 10.5pt/1.5 Georgia, "Times New Roman", serif; }
+.sheet { padding: 16mm 18mm; }
+@page { size: A4; margin: 16mm 18mm; }
+h1 { font: 700 18pt/1.2 system-ui, sans-serif; letter-spacing: .02em; text-align: center; margin: 0; }
+.sub { text-align: center; color: var(--muted); margin: .3rem 0 1.4rem; }
+h2 { font: 700 10.5pt/1.3 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; margin: 1.3rem 0 .4rem; break-after: avoid; }
+ol { margin: 0; padding-left: 1.4rem; } li { margin: .2rem 0; } p { margin: .3rem 0; }
+.parties { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; }
+.party { border: 1px solid var(--line); padding: .7rem .9rem; break-inside: avoid; }
+.party b.role { display: block; font: 700 9pt/1.2 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-bottom: .3rem; }
+.party dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 .7rem; margin: .3rem 0 0; font-size: 9.5pt; }
+.party dt { color: var(--muted); } .party dd { margin: 0; overflow-wrap: anywhere; }
+table.price { width: 100%; border-collapse: collapse; margin: .5rem 0; break-inside: avoid; }
+table.price td { padding: .3rem .5rem; border-bottom: 1px solid var(--line); }
+table.price td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.price tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.signs { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 2.2rem; break-inside: avoid; }
+.signs div { border-top: 1px solid var(--ink); padding-top: .3rem; text-align: center; font-size: 9.5pt; margin-top: 3.2rem; }
+.signs p { margin: 0 0 .2rem; }
+@media (max-width: 640px) { .sheet { padding: 20px 16px; } .parties, .signs { grid-template-columns: 1fr; } }
+.trade-note { font-size: 9pt; color: var(--muted); margin-top: .4rem; }
+.sign-place { margin-top: 1.6rem; }

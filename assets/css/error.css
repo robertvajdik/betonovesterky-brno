@@ -1,0 +1,3 @@
+/* Nouzová stránka při chybě databáze */
+body { margin: 0; }
+p { font-family: sans-serif; padding: 2rem; max-width: 40rem; }

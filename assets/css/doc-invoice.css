@@ -1,0 +1,29 @@
+/* Faktura a kalkulace */
+body { font: 10pt/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.sheet { padding: 14mm 16mm; }
+@page { size: A4; margin: 14mm 16mm; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 2px solid var(--ink); padding-bottom: .8rem; margin-bottom: 1.2rem; }
+h1 { font-size: 17pt; margin: 0; letter-spacing: .01em; }
+.head .no { text-align: right; } .head .no strong { font-size: 14pt; display: block; }
+.parties { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.2rem; }
+.party b.role { display: block; font-size: 8pt; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-bottom: .3rem; }
+.party p { margin: 0; } .party .muted { color: var(--muted); font-size: 9pt; }
+.meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem 1rem; border: 1px solid var(--line); padding: .7rem .9rem; margin-bottom: 1.2rem; }
+.meta div small { display: block; color: var(--muted); font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; }
+.meta div strong { font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--ink); padding: .35rem .4rem; }
+td { padding: .45rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.r { text-align: right; white-space: nowrap; }
+.sum { display: grid; grid-template-columns: 1fr auto; gap: 1.5rem; margin-top: 1rem; align-items: start; }
+.sum table { width: auto; margin-left: auto; min-width: 60%; }
+.sum tr.total td { font-weight: 700; font-size: 12pt; border-bottom: 2px solid var(--ink); }
+.qr { text-align: center; font-size: 8pt; color: var(--muted); }
+.qr svg, .qr img { width: 34mm; height: 34mm; display: block; margin: 0 auto .3rem; }
+.note { margin-top: 1.2rem; color: var(--muted); font-size: 9pt; white-space: pre-line; }
+.paid-stamp { display: inline-block; border: 2px solid #23592a; color: #23592a; font-weight: 800; padding: .2rem .6rem; transform: rotate(-4deg); }
+@media (max-width: 640px) { .sheet { padding: 20px 16px; } .parties, .sum { grid-template-columns: 1fr; } .meta { grid-template-columns: 1fr 1fr; } }
+.meta .span2 { grid-column: span 2; }
+.iban { font-size: 8.5pt; color: var(--muted); }
+tr { break-inside: avoid; }
+.doc-line { margin: 0 0 .5rem; }

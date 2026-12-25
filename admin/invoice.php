@@ -3,12 +3,14 @@ declare(strict_types=1);
 /*
  * Faktury – vystavení z poptávky nebo smlouvy, uložení, tisk / PDF z prohlížeče, QR platba.
  *   ?inquiry=ID | ?contract=ID [&kind=deposit]   nová faktura (předvyplněná)
+ *   ?quote=ID                                     nová faktura z kalkulace (zákazník a položky)
  *   ?id=ID                                        hotová faktura k tisku
  *   ?id=ID&edit=1                                 úprava
  *   ?list=1                                       přehled faktur
  */
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/admin-nav.php';
+require_once __DIR__ . '/../includes/quote.php';
 
 // PUBLIC_DOC = zobrazení pro zákazníka přes soukromý odkaz (pages/track.php ověřil token): jen čtení, bez tlačítek administrace
 if (!defined('PUBLIC_DOC') && empty($_SESSION['admin_id'])) {
@@ -23,6 +25,8 @@ $conId  = (int) ($_GET['contract'] ?? $_POST['contract_id'] ?? 0);
 $edit   = isset($_GET['edit']);
 $errors = [];
 $vatPayer = prop_bool('inv.vat_payer');
+$quote  = !defined('PUBLIC_DOC') ? quote_load((int) ($_GET['quote'] ?? 0)) : null;
+if ($quote) $inqId = (int) $quote['inquiry_id'];
 
 const INVOICE_FIELDS = ['kind', 'client_name', 'client_address', 'client_ico', 'client_dic', 'client_email',
                         'issued', 'taxable', 'due', 'paid_deposit', 'note'];
@@ -319,6 +323,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // zaplacená záloha (zálohová faktura ke stejné smlouvě označená jako zaplacená)
         $paidDep = q("SELECT SUM(total) FROM invoices WHERE contract_id = ? AND paid_at IS NOT NULL AND data LIKE ?", [$conId, '%"kind":"deposit"%'])->fetchColumn();
         if ($paidDep) $d['paid_deposit'] = (string) (float) $paidDep;
+    } elseif ($quote) {
+        foreach (['client_name', 'client_address', 'client_ico', 'client_dic', 'client_email'] as $f) $d[$f] = (string) ($quote['d'][$f] ?? '');
+        $d['items'] = array_map(fn($it) => ['desc' => quote_item_label($it), 'qty' => (string) $it['qty'], 'unit' => $it['unit'],
+                                            'price' => (string) $it['price'], 'vat' => (string) $quote['d']['vat_rate']], $quote['d']['items']);
+        $off = quote_doc_totals($quote['d'])['discount'];
+        if ($off > 0) $d['items'][] = ['desc' => t('adm.quote.discount_row', ['pct' => $quote['d']['discount']]), 'qty' => '1', 'unit' => '', 'price' => (string) -$off, 'vat' => (string) $quote['d']['vat_rate']];
     } else {
         $iv = [];
         if ($inquiry) foreach ((array) json_decode((string) $inquiry['data'], true) as $k => $row) $iv[$k] = (string) ($row['value'] ?? '');
@@ -348,42 +358,7 @@ if ($invoice && !$edit && !$errors):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><?= e($invoice['number']) ?> – <?= e($title) ?> – <?= e($d['client_name']) ?></title>
-<style>
-  @page { size: A4; margin: 14mm 16mm; }
-  :root { --ink: #1f1e1c; --muted: #5f5b55; --line: #d8d4ce; --accent: #b5643a; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #ebe8e3; color: var(--ink); font: 10pt/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .toolbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .7rem 16px; background: var(--ink); font: 600 14px/1.2 system-ui, sans-serif; }
-  .toolbar a, .toolbar button { color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; padding: .5rem .9rem; text-decoration: none; font: inherit; cursor: pointer; }
-  .toolbar .primary { background: var(--accent); border-color: var(--accent); }
-  .toolbar span { color: #cfcac2; font-weight: 400; margin-right: auto; }
-  .toolbar form { margin: 0; }
-  .flash { max-width: 210mm; margin: 16px auto 0; padding: .7rem 1rem; background: #fff; border-left: 0; border: 1px solid var(--line); font: 600 14px/1.4 system-ui, sans-serif; }
-  @media print { .flash { display: none; } }
-  .sheet { width: 210mm; max-width: 100%; margin: 24px auto; padding: 14mm 16mm; background: #fff; box-shadow: 0 2px 18px rgba(0,0,0,.12); }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 2px solid var(--ink); padding-bottom: .8rem; margin-bottom: 1.2rem; }
-  h1 { font-size: 17pt; margin: 0; letter-spacing: .01em; }
-  .head .no { text-align: right; } .head .no strong { font-size: 14pt; display: block; }
-  .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.2rem; }
-  .party b.role { display: block; font-size: 8pt; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-bottom: .3rem; }
-  .party p { margin: 0; } .party .muted { color: var(--muted); font-size: 9pt; }
-  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem 1rem; border: 1px solid var(--line); padding: .7rem .9rem; margin-bottom: 1.2rem; }
-  .meta div small { display: block; color: var(--muted); font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; }
-  .meta div strong { font-variant-numeric: tabular-nums; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th { text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--ink); padding: .35rem .4rem; }
-  td { padding: .45rem .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .r { text-align: right; white-space: nowrap; }
-  .sum { display: grid; grid-template-columns: 1fr auto; gap: 1.5rem; margin-top: 1rem; align-items: start; }
-  .sum table { width: auto; margin-left: auto; min-width: 60%; }
-  .sum tr.total td { font-weight: 700; font-size: 12pt; border-bottom: 2px solid var(--ink); }
-  .qr { text-align: center; font-size: 8pt; color: var(--muted); }
-  .qr svg, .qr img { width: 34mm; height: 34mm; display: block; margin: 0 auto .3rem; }
-  .note { margin-top: 1.2rem; color: var(--muted); font-size: 9pt; white-space: pre-line; }
-  .paid-stamp { display: inline-block; border: 2px solid #23592a; color: #23592a; font-weight: 800; padding: .2rem .6rem; transform: rotate(-4deg); }
-  @media (max-width: 640px) { .sheet { padding: 20px 16px; } .parties, .sum { grid-template-columns: 1fr; } .meta { grid-template-columns: 1fr 1fr; } }
-  @media print { body { background: #fff; } .toolbar { display: none; } .sheet { width: auto; margin: 0; padding: 0; box-shadow: none; } }
-</style>
+<link rel="stylesheet" href="<?= e(asset('css/doc.css')) ?>"><link rel="stylesheet" href="<?= e(asset('css/doc-invoice.css')) ?>">
 </head>
 <body>
 <div class="toolbar">
@@ -404,7 +379,7 @@ if ($invoice && !$edit && !$errors):
 <?php if (!defined('PUBLIC_DOC') && ($flash = flash('invoice'))): ?><div class="flash" role="status"><?= e($flash) ?></div><?php endif; ?>
 <article class="sheet">
   <div class="head">
-    <div><h1><?= e($title) ?></h1><?php if ($isDeposit): ?><div style="color:var(--muted)"><?= te('adm.invoice.not_tax_doc') ?></div><?php endif; ?></div>
+    <div><h1><?= e($title) ?></h1><?php if ($isDeposit): ?><div class="muted"><?= te('adm.invoice.not_tax_doc') ?></div><?php endif; ?></div>
     <div class="no"><?= te('adm.invoice.number') ?><strong><?= e($invoice['number']) ?></strong><?php if ($invoice['paid_at']): ?><span class="paid-stamp"><?= te('adm.invoice.paid_stamp') ?></span><?php endif; ?></div>
   </div>
 
@@ -420,7 +395,7 @@ if ($invoice && !$edit && !$errors):
     <div class="party">
       <b class="role"><?= te('adm.invoice.customer') ?></b>
       <p><strong><?= e($d['client_name']) ?></strong></p>
-      <p style="white-space:pre-line"><?= e($d['client_address']) ?></p>
+      <p class="pre"><?= e($d['client_address']) ?></p>
       <?php if ($d['client_ico'] !== '' || $d['client_dic'] !== ''): ?><p><?= $d['client_ico'] !== '' ? te('footer.ico') . ' ' . e($d['client_ico']) : '' ?><?= $d['client_dic'] !== '' ? ' · DIČ ' . e($d['client_dic']) : '' ?></p><?php endif; ?>
     </div>
   </div>
@@ -431,7 +406,7 @@ if ($invoice && !$edit && !$errors):
     <div><small><?= te('adm.invoice.due') ?></small><strong><?= e(inv_date((string) $d['due'])) ?></strong></div>
     <div><small><?= te('adm.invoice.vs') ?></small><strong><?= e($vs) ?></strong></div>
     <div><small><?= te('adm.invoice.method') ?></small><strong><?= te('adm.invoice.transfer') ?></strong></div>
-    <div style="grid-column: span 2"><small><?= te('adm.invoice.account') ?></small><strong><?= e(site('bank')) ?></strong><?= $iban ? '<br><span style="font-size:8.5pt;color:var(--muted)">IBAN ' . e(iban_format($iban)) . '</span>' : '' ?></div>
+    <div class="span2"><small><?= te('adm.invoice.account') ?></small><strong><?= e(site('bank')) ?></strong><?= $iban ? '<br><span class="iban">IBAN ' . e(iban_format($iban)) . '</span>' : '' ?></div>
     <?php if ($contract): ?><div><small><?= te('adm.invoice.contract') ?></small><strong><?= e($contract['number']) ?></strong></div><?php endif; ?>
   </div>
 

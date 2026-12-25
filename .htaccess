@@ -51,6 +51,23 @@ object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; 
   Header set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
 </IfModule>
 
+# Komprese textových souborů (HTML, CSS, JS, SVG, XML)
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/xml application/javascript text/javascript application/json application/manifest+json image/svg+xml
+  </IfModule>
+</IfModule>
+
+# Cache prohlížeče: CSS/JS mají v adrese ?v=čas změny, proto rok; obrázky 30 dní
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.(jpe?g|png|webp|gif|svg|ico)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
 # Zákaz přímého přístupu k interním souborům
 <FilesMatch "^(config\.php|.*\.sql|README\.md)$">
   Require all denied

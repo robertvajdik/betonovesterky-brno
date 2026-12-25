@@ -12,7 +12,7 @@ $ogImage  = $heroImg;
 $cardGrid = function (array $items, string $class = 'cards'): string {
     $h = '<div class="' . $class . '">';
     foreach ($items as $c) {
-        $h .= '<a class="card" href="' . e(item_url($c)) . '">' . img($c['cover_image'], tr($c, 'title'), 'card__img')
+        $h .= '<a class="card" href="' . e(item_url($c)) . '">' . img($c['cover_image'], tr($c, 'title'), 'card__img', thumb: true)
             . '<div class="card__body"><h3>' . e(tr($c, 'menu_title') ?: tr($c, 'title')) . '</h3><p>' . e(tr($c, 'intro')) . '</p></div></a>';
     }
     return $h . '</div>';
@@ -70,7 +70,8 @@ $cardGrid = function (array $items, string $class = 'cards'): string {
 </section>
 <?php endif; ?>
 
-<section class="section section--dark<?= $whyBg ? ' section--bg' : '' ?>"<?= $whyBg ? ' style="--bg:url(\'' . e($whyBg) . '\')"' : '' ?>>
+<section class="section section--dark<?= $whyBg ? ' section--bg' : '' ?>">
+  <?php if ($whyBg): ?><img src="<?= e($whyBg) ?>" alt="" class="section__bg" loading="lazy" decoding="async"><?php endif; ?>
   <div class="container">
     <div class="section__head"><h2><?= te('home.why_title') ?></h2></div>
     <div class="benefits">

@@ -20,6 +20,7 @@ function db(): PDO
 
 function q(string $sql, array $params = []): PDOStatement
 {
+    if (!$params) return db()->query($sql);      // bez parametrů stačí jedna cesta na server místo dvou
     $st = db()->prepare($sql);
     $st->execute($params);
     return $st;

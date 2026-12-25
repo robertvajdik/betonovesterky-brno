@@ -53,7 +53,7 @@ $schema[] = array_filter([
     <div class="cards cards--wide">
       <?php foreach ($others as $p): ?>
         <a class="card" href="<?= e(item_url($p)) ?>">
-          <?= img($p['cover_image'], tr($p, 'title'), 'card__img') ?>
+          <?= img($p['cover_image'], tr($p, 'title'), 'card__img', thumb: true) ?>
           <div class="card__body"><h3><?= e(tr($p, 'title')) ?></h3><?php if (tr($p, 'summary')): ?><p><?= e(tr($p, 'summary')) ?></p><?php endif; ?></div>
         </a>
       <?php endforeach; ?>

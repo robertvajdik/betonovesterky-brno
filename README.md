@@ -48,6 +48,14 @@ sazbu DPH (21 / 12 / 0 %), zálohu, splatnosti, záruku a zvláštní ujednání
 Tisk / uložení do PDF z prohlížeče. Články V–IX (součinnost, předání, záruka, odstoupení…) upravíte v Texty CZ/EN → Smlouva o dílo.
 **Text smlouvy je šablona – před použitím ho nechte zkontrolovat právníkem.**
 
+### Kalkulace (`admin/quote.php`)
+- Z poptávky, nebo rovnou pro **nového zákazníka** (volitelně se založí i poptávka).
+- Položky: práce, malířské práce, materiál, doprava, ostatní – množství × cena, součty podle druhu, DPH, platnost nabídky. Plocha se propíše do řádků v m² (kromě malování).
+- Výchozí ceny za m² a km: Nastavení → Faktury. Číslování `KAL-2026-001`, tisk / PDF.
+- **Poslat e-mailem**: zákazník kalkulaci otevře přes soukromý odkaz a může ji **přijmout nebo odmítnout** (do data platnosti); přijde o tom upozornění na `notify_email`.
+- Stavy Koncept / Odeslaná / Přijatá / Odmítnutá, hledání, duplikování, sleva v %. Úprava odeslané kalkulace ji vrátí do konceptu.
+- Z kalkulace jedním tlačítkem **smlouva** nebo **faktura** s převzatými údaji a cenami.
+
 ### Faktury (`admin/invoice.php`)
 - Z poptávky nebo smlouvy: **faktura – daňový doklad** nebo **zálohová faktura** (výzva k platbě, není daňový doklad).
 - Položky s množstvím, jednotkou a sazbou DPH, rekapitulace DPH, odečet zaplacené zálohy (doplní se sama).
@@ -126,6 +134,10 @@ Návštěvník se k Facebooku nepřipojuje, takže není potřeba souhlas s cook
 4. Token vložte do `config.php` → `'facebook' => ['page_id' => '100063858848240', 'token' => '…']`.
 
 Token je tajný: patří jen do `config.php`. Když přestane platit, web dál ukazuje naposledy stažené příspěvky a chybu zapíše do error logu.
+
+## Náhledy fotek
+Galerie a karty používají zmenšené WebP náhledy v `uploads/thumbs/`. Vytvoří se samy při prvním zobrazení (GD s podporou WebP);
+na jeden požadavek nejvýš cca 1,5 s práce, zbytek se zatím zobrazí v původní velikosti. Složku lze kdykoli smazat.
 
 ## Fotky k poptávkám (soukromé)
 Ukládají se do `uploads/private/inquiries/{id}/` pod náhodnými názvy, přeuložené přes GD (bez metadat), a zobrazují se jen

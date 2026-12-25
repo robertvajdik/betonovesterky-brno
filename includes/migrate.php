@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Po nahrání nových souborů stačí otevřít web – chybějící tabulky, sloupce a texty se doplní samy.
  * Verze je uložena ve vlastnosti sys.db_version.
  */
-const DB_VERSION = 33;
+const DB_VERSION = 35;
 
 function db_migrate(): void
 {
@@ -150,6 +150,23 @@ function db_migrate(): void
     // v32: před/po se v administraci nahrává jako soubor – kratší popisky polí (jen pokud je nikdo neupravil)
     q("UPDATE properties SET value_cs = 'Fotka „před“' WHERE pkey = 'adm.pages.f_before' AND value_cs = 'Fotka „před“ (cesta v uploads, např. orig/foto.jpg)'");
     q("UPDATE properties SET value_cs = 'Fotka „po“' WHERE pkey = 'adm.pages.f_after' AND value_cs = 'Fotka „po“ (cesta v uploads; obě vyplněné = posuvník před/po)'");
+
+    // v34: kalkulace zakázek (údaje a položky jako JSON, celkem s DPH pro přehled)
+    $try("CREATE TABLE IF NOT EXISTS quotes (
+        id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        number      VARCHAR(30) NOT NULL UNIQUE,
+        inquiry_id  INT UNSIGNED NULL,
+        data        MEDIUMTEXT NOT NULL,
+        total       DECIMAL(12,2) NOT NULL DEFAULT 0,
+        created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at  DATETIME NULL,
+        INDEX idx_quote_inquiry (inquiry_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_czech_ci");
+
+    // v35: stav kalkulace, odeslání zákazníkovi a jeho odpověď
+    if (!$hasColumn('quotes', 'status')) {
+        $try("ALTER TABLE quotes ADD status VARCHAR(12) NOT NULL DEFAULT 'draft' AFTER total, ADD sent_at DATETIME NULL AFTER status, ADD replied_at DATETIME NULL AFTER sent_at");
+    }
 
     // nové texty a nastavení (INSERT IGNORE – nepřepíše úpravy)
     $file = ROOT_DIR . '/database/migrate.sql';

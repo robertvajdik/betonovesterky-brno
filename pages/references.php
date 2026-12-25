@@ -19,7 +19,7 @@ $images   = q("SELECT * FROM gallery_images WHERE in_references = 1 ORDER BY cre
     <div class="cards cards--wide">
       <?php foreach ($projects as $p): ?>
         <a class="card" href="<?= e(item_url($p)) ?>">
-          <?= img($p['cover_image'], tr($p, 'title'), 'card__img') ?>
+          <?= img($p['cover_image'], tr($p, 'title'), 'card__img', thumb: true) ?>
           <div class="card__body">
             <?php if ($p['location']): ?><span class="tag"><?= e($p['location']) ?></span><?php endif; ?>
             <h3><?= e(tr($p, 'title')) ?></h3>

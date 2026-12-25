@@ -97,6 +97,6 @@ try {
     http_response_code(500);
     error_log($ex->getMessage());
     echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chyba databáze</title>'
-       . '<p style="font-family:sans-serif;padding:2rem">Nepodařilo se připojit k databázi. '
+       . '<link rel="stylesheet" href="' . BASE_URL . '/assets/css/error.css?v=1"><p>Nepodařilo se připojit k databázi. '
        . 'Zkontrolujte nastavení v <code>config.php</code> a import <code>database/schema.sql</code>.</p>';
 }

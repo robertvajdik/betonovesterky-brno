@@ -44,7 +44,7 @@ if ($needle !== '' && strlen($needle) <= 120) {
     <div class="cards">
       <?php foreach (services() as $s): ?>
         <a class="card" href="<?= e(item_url($s)) ?>">
-          <?= img($s['cover_image'], tr($s, 'title'), 'card__img') ?>
+          <?= img($s['cover_image'], tr($s, 'title'), 'card__img', thumb: true) ?>
           <div class="card__body"><h3><?= e(tr($s, 'menu_title') ?: tr($s, 'title')) ?></h3><p><?= e(tr($s, 'intro')) ?></p></div>
         </a>
       <?php endforeach; ?>

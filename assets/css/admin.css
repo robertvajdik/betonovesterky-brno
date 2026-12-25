@@ -68,13 +68,10 @@
 .img-prop__preview { height: 100px; background: var(--concrete-100) repeating-conic-gradient(#ddd 0 25%, #f5f5f5 0 50%) 0 0 / 16px 16px; display: flex; align-items: center; justify-content: center; }
 .img-prop__preview img { max-height: 100px; max-width: 140px; object-fit: contain; }
 .img-prop > div:last-child { display: grid; gap: .4rem; }
-.form__grid--4 { grid-template-columns: repeat(4, 1fr); }
-.checks { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-content: end; }
 code { background: var(--concrete-100); padding: 0 .3rem; border-radius: 2px; font-size: .88em; }
 
 @media (max-width: 760px) {
   .bi { grid-template-columns: 1fr; }
-  .form__grid--4 { grid-template-columns: 1fr 1fr; }
   .img-prop { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 1fr; }
   .kv dd { margin-bottom: .4rem; }
@@ -117,6 +114,36 @@ code { background: var(--concrete-100); padding: 0 .3rem; border-radius: 2px; fo
   .inv-row label:first-child { grid-column: 1 / -1; }
   .inv-label { display: block; font-size: .78rem; font-weight: 700; margin-bottom: .2rem; }
   .inv-row [data-remove] { grid-column: 1 / -1; min-height: 40px; }
+}
+
+/* Formulář smlouvy */
+.contract-edit { max-width: 920px; }
+.contract-edit fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; display: grid; gap: 1rem; }
+.contract-edit legend { font-family: var(--font-head); font-weight: 800; font-size: 1.15rem; margin-bottom: .8rem; }
+.contract-edit .contract-sum { background: var(--concrete-50); padding: .8rem 1rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .contract-edit .form__grid { grid-template-columns: 1fr; } }
+
+/* Kalkulace */
+.quote-search { display: flex; gap: .5rem; max-width: 520px; margin-bottom: 1rem; }
+.quote-search .btn { white-space: nowrap; }
+.quote-stats { grid-template-columns: repeat(2, minmax(0, 240px)); }
+.status--q-sent { background: #fbf0d0; color: #6b4e00; }
+.status--q-accepted { background: #e3f1e4; color: #23592a; }
+.status--q-rejected { background: #ececec; color: #666; }
+.quote-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) 80px 70px 120px 120px 40px; gap: .5rem; align-items: center; }
+.quote-row--head { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--concrete-600); }
+.quote-row label { display: block; }
+.quote-row .r { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.quote-row [data-remove] { width: 100%; min-height: 48px; padding: 0; }
+[data-quote] [data-add] { margin-bottom: 1rem; }
+.quote-sum { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; background: var(--concrete-50); padding: .8rem 1rem; margin: 1rem 0 0; font-variant-numeric: tabular-nums; }
+.quote-sum strong { font-size: 1.15rem; flex-basis: 100%; }
+@media (max-width: 1100px) {
+  .quote-row--head { display: none; }
+  .quote-row { grid-template-columns: 1fr 1fr 1fr; padding: .8rem; background: var(--concrete-50); }
+  .quote-row label:nth-child(-n+2) { grid-column: 1 / -1; }
+  .quote-row .inv-label { display: block; font-size: .78rem; font-weight: 700; margin-bottom: .2rem; }
+  .quote-row output { grid-column: 1 / 3; }
 }
 
 /* Fotky přiložené k poptávce */

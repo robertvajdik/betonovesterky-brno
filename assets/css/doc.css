@@ -1,0 +1,24 @@
+/* Dokumenty k tisku (smlouva, faktura, kalkulace) – společný vzhled; specifika v doc-contract.css a doc-invoice.css */
+:root { --ink: #1f1e1c; --muted: #5f5b55; --line: #d8d4ce; --accent: #b5643a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #ebe8e3; color: var(--ink); }
+.toolbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .7rem 16px; background: var(--ink); font: 600 14px/1.2 system-ui, sans-serif; }
+.toolbar a, .toolbar button { color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; padding: .5rem .9rem; text-decoration: none; font: inherit; cursor: pointer; }
+.toolbar .primary { background: var(--accent); border-color: var(--accent); }
+.toolbar span { color: #cfcac2; font-weight: 400; margin-right: auto; }
+.toolbar form { margin: 0; }
+.toolbar select { color: #fff; background: var(--ink); border: 1px solid rgba(255,255,255,.35); border-radius: 4px; padding: .45rem .6rem; font: inherit; }
+.flash { max-width: 210mm; margin: 16px auto 0; padding: .7rem 1rem; background: #fff; border: 1px solid var(--line); font: 600 14px/1.4 system-ui, sans-serif; }
+/* Odpověď zákazníka na kalkulaci */
+.quote-reply p { margin: 0 0 .7rem; }
+.quote-reply form { display: flex; flex-wrap: wrap; gap: .5rem; }
+.quote-reply button { min-height: 44px; padding: .5rem 1.1rem; border: 1px solid var(--ink); border-radius: 4px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.quote-reply .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sheet { width: 210mm; max-width: 100%; margin: 24px auto; background: #fff; box-shadow: 0 2px 18px rgba(0,0,0,.12); }
+.muted { color: var(--muted); }
+.pre { white-space: pre-line; }
+@media print {
+  body { background: #fff; }
+  .toolbar, .flash { display: none; }
+  .sheet { width: auto; margin: 0; padding: 0 !important; box-shadow: none; }
+}
